@@ -50,6 +50,7 @@ html, body {
 .pot-label.namkeen { background: #5fae3e; }
 .pot-label.masala { background: #d0702a; }
 .pot-label.sweet { background: var(--sweet); }
+.pot-label.chai { background: #8a5a36; }
 
 .bubble {
   position: absolute;
@@ -83,6 +84,10 @@ html, body {
   background: #fbf1e3;
 }
 .chip .drop { width: 18px; height: 18px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); flex: none; }
+.chip .drop.cup { border-radius: 3px 3px 9px 9px; background: linear-gradient(#c9894f 0 35%, #b85a32 35%); }
+.chip.done { opacity: .55; text-decoration: line-through; }
+.chip.done .n { color: #6cc04a; }
+.chip.done .n::after { content: ' ✓'; }
 .chip .n { margin-left: auto; padding-left: 6px; color: var(--red); }
 .bubble .patience { height: 7px; border-radius: 9px; background: #f1e4d4; margin-top: 6px; overflow: hidden; }
 .bubble .patience i { display: block; height: 100%; width: 100%; border-radius: 9px; background: #6cc04a; transition: background .3s; }
@@ -174,6 +179,12 @@ html, body {
 .step.now { background: var(--saffron); color: #fff; transform: translateY(-4px) scale(1.06); }
 .step.now i { background: #fff; color: var(--saffron); }
 
+#chai-steps {
+  position: fixed; right: 16px; bottom: 64px; z-index: 5;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+}
+#chai-steps .step.now { background: #8a5a36; }
+#chai-steps .step.now i { color: #8a5a36; }
 #toss {
   position: fixed; right: 16px; bottom: 16px; z-index: 6;
   font-family: var(--font); font-weight: 800; font-size: 15px;
@@ -265,6 +276,8 @@ html, body {
 .dot.pani { background: linear-gradient(90deg, var(--namkeen) 33%, var(--masala) 33% 66%, var(--sweet) 66%); }
 .dot.bowl { background: linear-gradient(135deg, #f4f6f8, #b9c3cc); }
 .dot.cust { background: #ff6f91; }
+.dot.chai { background: linear-gradient(#c9894f 0 40%, #b85a32 40%); border-radius: 4px 4px 9px 9px; }
+.how .tip { margin: 0 0 4px; font-size: 13.5px; color: #a07a62; }
 .best { margin-top: 10px; font-weight: 700; color: #a07a62; font-size: 14px; min-height: 1em; }
 
 .title-card.small h2 { margin: 4px 0 0; font-size: 40px; color: var(--red); text-shadow: 0 4px 0 rgba(90,55,38,.15); }
@@ -294,6 +307,7 @@ html, body {
   .chip .drop { width: 13px; height: 13px; }
   .bubble .say { font-size: 10px; }
   #toss { bottom: 52px; right: 8px; font-size: 13px; }
+  #chai-steps { bottom: 92px; right: 8px; gap: 3px; }
 }
 
 @media (max-height: 500px) {

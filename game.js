@@ -420,31 +420,98 @@ function buildCart() {
   buildPots();
   buildBowlArea();
 
-  // work plate (front centre)
-  mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.06, 32), MAT.steelLight, { pos: [WORK.x, TOP + 0.03, WORK.z] });
-  mesh(new THREE.TorusGeometry(0.53, 0.03, 8, 32), MAT.steel, { pos: [WORK.x, TOP + 0.06, WORK.z], rot: [Math.PI / 2, 0, 0] });
+  // three work plates along the front, so several gol gappas can be on the go
+  for (const p of PLATES) {
+    mesh(new THREE.CylinderGeometry(0.46, 0.38, 0.06, 32), MAT.steelLight, { pos: [p.x, TOP + 0.03, p.z] });
+    mesh(new THREE.TorusGeometry(0.44, 0.028, 8, 32), MAT.steel, { pos: [p.x, TOP + 0.06, p.z], rot: [Math.PI / 2, 0, 0] });
+  }
+  buildChai();
 
-  // little decor: chutney bowls + gulla (cash box)
-  mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.16, 20), MAT.white, { pos: [-4.25, TOP + 0.08, 1.35] });
-  mesh(new THREE.CircleGeometry(0.19, 20), M(0x7a2b2b), { pos: [-4.25, TOP + 0.161, 1.35], rot: [-Math.PI / 2, 0, 0] });
-  mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.16, 20), MAT.white, { pos: [-3.7, TOP + 0.08, 1.5] });
-  mesh(new THREE.CircleGeometry(0.19, 20), M(0x63b04a), { pos: [-3.7, TOP + 0.161, 1.5], rot: [-Math.PI / 2, 0, 0] });
+  // gulla (cash box) in the front-left corner
   const gulla = new THREE.Group();
   mesh(rbox(0.9, 0.5, 0.7, 0.1), MAT.wood, { pos: [0, 0.25, 0], parent: gulla });
   mesh(rbox(0.94, 0.08, 0.74, 0.04), MAT.woodDark, { pos: [0, 0.5, 0], parent: gulla });
   mesh(rbox(0.4, 0.04, 0.08, 0.02), MAT.black, { pos: [0, 0.55, 0], parent: gulla });
-  gulla.position.set(4.25, TOP, -1.05);
+  gulla.position.set(-4.15, TOP, 1.35);
   scene.add(gulla);
   gullaRef = gulla;
   coinStack = new THREE.Group();
-  coinStack.position.set(4.25, TOP, -0.35);
+  coinStack.position.set(-3.4, TOP, 1.45);
   scene.add(coinStack);
 }
 let coinStack, gullaRef, spoonRef;
 const bulbs = [];
 
-const WORK = new THREE.Vector3(0.95, TOP, 1.15); // where the working puri sits
-const PURI_REST = () => new THREE.Vector3(WORK.x, TOP + 0.3, WORK.z);
+// the three plates where puris wait between steps
+const PLATES = [new THREE.Vector3(-1.0, TOP, 1.32), new THREE.Vector3(0.08, TOP, 1.32), new THREE.Vector3(1.16, TOP, 1.32)];
+const restOf = (rec) => new THREE.Vector3(PLATES[rec.slot].x, TOP + 0.3, PLATES[rec.slot].z);
+
+/* ---------------- chai corner ---------------- */
+const KETTLE_POS = new THREE.Vector3(4.05, TOP + 0.22, -0.62);
+const CHAI_SPOT = new THREE.Vector3(4.05, TOP + 0.03, 0.3);
+const KULHAD_POS = new THREE.Vector3(4.5, TOP, 0.78);
+const KULHAD_SCALE = new THREE.Vector3(1.45, 1.45, 1.45);
+let kettle, spoutTip;
+const flames = [];
+const chaiMat = M(0xb9773f, { roughness: 0.35, emissive: 0x6b3a14, emissiveIntensity: 0.15 });
+const clayCupMat = M(0xb85a32, { roughness: 0.9, side: THREE.DoubleSide });
+const kulhadGeo = new THREE.LatheGeometry([[0.001, 0], [0.1, 0], [0.12, 0.02], [0.165, 0.27], [0.18, 0.3], [0.165, 0.31]].map(([x, y]) => new THREE.Vector2(x, y)), 24);
+function makeKulhad() {
+  const g = new THREE.Group();
+  mesh(kulhadGeo, clayCupMat, { parent: g });
+  mesh(new THREE.TorusGeometry(0.158, 0.011, 6, 24), M(0xf3e2c7), { pos: [0, 0.21, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
+  const fill = mesh(new THREE.CircleGeometry(0.16, 20), chaiMat, { rot: [-Math.PI / 2, 0, 0], parent: g, cast: false });
+  fill.visible = false;
+  g.userData.fill = fill;
+  g.scale.copy(KULHAD_SCALE);
+  return g;
+}
+function buildChai() {
+  // little gas stove with flickering flames
+  const stove = new THREE.Group();
+  mesh(rbox(1.15, 0.22, 1.0, 0.06), M(0x56606b, { roughness: 0.5, metalness: 0.3 }), { pos: [0, 0.11, 0], parent: stove });
+  mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 24), MAT.black, { pos: [0, 0.23, 0], rot: [Math.PI / 2, 0, 0], parent: stove });
+  mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 12), MAT.red, { pos: [0.4, 0.11, 0.5], rot: [Math.PI / 2, 0, 0], parent: stove });
+  const blue = M(0x4aa8ff, { emissive: 0x2f7dff, emissiveIntensity: 1.2, transparent: true, opacity: 0.9 });
+  const orange = M(0xffb23d, { emissive: 0xff8a00, emissiveIntensity: 1.2 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    flames.push(mesh(new THREE.ConeGeometry(0.05, 0.2, 8), i % 3 ? blue : orange, { pos: [Math.cos(a) * 0.26, 0.3, Math.sin(a) * 0.26], parent: stove, cast: false }));
+  }
+  stove.position.set(KETTLE_POS.x, TOP, KETTLE_POS.z);
+  scene.add(stove);
+  // dented aluminium chai kettle
+  kettle = new THREE.Group();
+  const alu = M(0xc4cbd2, { metalness: 0.75, roughness: 0.32 });
+  const prof = [[0.001, 0], [0.34, 0], [0.4, 0.06], [0.42, 0.28], [0.37, 0.47], [0.25, 0.57], [0.2, 0.62], [0.001, 0.64]];
+  mesh(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 32), alu, { parent: kettle });
+  mesh(new THREE.SphereGeometry(0.07, 12, 8), MAT.black, { pos: [0, 0.68, 0], parent: kettle });
+  mesh(new THREE.TorusGeometry(0.3, 0.03, 8, 20, Math.PI), MAT.black, { pos: [0, 0.55, -0.05], parent: kettle });
+  mesh(new THREE.CylinderGeometry(0.035, 0.07, 0.5, 12), alu, { pos: [0, 0.36, 0.5], rot: [1.0, 0, 0], parent: kettle });
+  spoutTip = new THREE.Object3D();
+  spoutTip.position.set(0, 0.5, 0.73);
+  kettle.add(spoutTip);
+  kettle.position.copy(KETTLE_POS);
+  scene.add(kettle);
+  station('kettle', kettle, 0.62, KETTLE_POS.clone().add(new THREE.Vector3(0, 1.05, 0)));
+  // stack of kulhads (clay cups)
+  const stack = new THREE.Group();
+  for (let i = 0; i < 4; i++) { const k = makeKulhad(); k.position.y = i * 0.08; k.scale.setScalar(1); stack.add(k); }
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.8, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.y = 0.4;
+  stack.add(hit);
+  stack.scale.copy(KULHAD_SCALE);
+  stack.position.copy(KULHAD_POS);
+  scene.add(stack);
+  station('kulhads', stack, 0.42, KULHAD_POS.clone().add(new THREE.Vector3(0, 0.95, 0)));
+  // steel coaster where a poured kulhad waits
+  mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.03, 24), MAT.steelLight, { pos: [CHAI_SPOT.x, TOP + 0.015, CHAI_SPOT.z] });
+  const lab = document.createElement('div');
+  lab.className = 'pot-label chai';
+  lab.textContent = 'Chai';
+  labelsEl.appendChild(lab);
+  potLabels.push({ el: lab, kind: 'chai', pos: KETTLE_POS.clone().add(new THREE.Vector3(0, 0.95, 0)) });
+}
 
 function makePuriMesh(full = false) {
   const g = new THREE.Group();
@@ -596,7 +663,7 @@ function buildPots() {
     lab.className = 'pot-label ' + t;
     lab.textContent = WATER[t].name;
     labelsEl.appendChild(lab);
-    potLabels.push({ el: lab, pos: new THREE.Vector3(xs[i], TOP + 1.3, -0.4) });
+    potLabels.push({ el: lab, kind: 'pani', pos: new THREE.Vector3(xs[i], TOP + 1.3, -0.4) });
   });
 }
 const labelsEl = document.getElementById('labels');
@@ -640,7 +707,7 @@ function buildBowlArea() {
   // stack of spare donas
   for (let i = 0; i < 5; i++) {
     const d = makeDona();
-    d.position.set(3.75, TOP + i * 0.09, 1.2);
+    d.position.set(-2.5, TOP + i * 0.09, 1.35);
     d.rotation.y = i;
     scene.add(d);
   }
@@ -650,7 +717,7 @@ function buildBowlArea() {
     g.fillStyle = '#b9ad98';
     for (let y = 6; y < 60; y += 6) g.fillRect(6, y, 22 + Math.random() * 30, 2);
   });
-  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.7, 0.015, 0.7), new THREE.MeshStandardMaterial({ map: paperTex }), { pos: [-2.45, TOP + 0.01 + i * 0.018, 1.25], rot: [0, i * 0.3, 0] });
+  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.6, 0.015, 0.6), new THREE.MeshStandardMaterial({ map: paperTex }), { pos: [3.75, TOP + 0.01 + i * 0.018, 1.45], rot: [0, i * 0.3, 0] });
   newBowl(false);
   const hit = new THREE.Group();
   hit.position.copy(BOWL_POS);
@@ -690,8 +757,11 @@ const BOWL_SLOTS = [
    CUSTOMERS
    ========================================================= */
 const SAYINGS = ['Bhaiya!', 'Ek plate please!', 'Jaldi bhaiya!', 'Didi, suniye!', 'Extra teekha!', 'Yum yum!', 'Mera order!', 'Paani zyada!', 'Bhook lagi hai!'];
+const CHAI_SAYINGS = ['Ek cutting chai!', 'Chai milegi?', 'Garam chai please!', 'Chai pe charcha?'];
+const PRICE_CHAI = 10;
 const PURI_SCALE = new THREE.Vector3(1.15, 1, 1.15);
 const BOWL_SCALE = new THREE.Vector3(1.25, 1.25, 1.25);
+const UPV = new THREE.Vector3(0, 1, 0);
 
 const state = {
   phase: 'title', // title | play | over
@@ -703,18 +773,27 @@ const state = {
   customers: [],
   nextSpawn: 0,
   busy: false,
-  working: null, // puri in hand: {mesh, stage: 'plain'|'stuffed'|'filled', type}
+  puris: [],   // puris on the plates: {mesh, stage: 'plain'|'stuffed'|'filled', type, slot}
+  chai: null,  // the kulhad being made: {mesh, stage: 'empty'|'full'}
 };
+
+const ggCount = (order) => TYPES.reduce((a, t) => a + (order[t] || 0), 0);
 
 function makeOrder() {
   const late = state.time / DAY_LENGTH;
-  const max = late > 0.55 ? 5 : late > 0.2 ? 4 : 3;
-  const n = randi(2, max);
-  const kinds = Math.random() < (late > 0.3 ? 0.65 : 0.4) ? 2 : 1;
-  const types = [...TYPES].sort(() => Math.random() - 0.5).slice(0, kinds);
+  const r = Math.random();
+  const chaiOnly = r < 0.2;
+  const both = !chaiOnly && r < 0.5;
   const order = {};
-  types.forEach((t) => (order[t] = 1));
-  for (let i = kinds; i < n; i++) order[pick(types)]++;
+  if (chaiOnly || both) order.chai = 1;
+  if (!chaiOnly) {
+    const max = late > 0.55 ? 5 : late > 0.2 ? 4 : 3;
+    const n = randi(2, max);
+    const kinds = Math.random() < (late > 0.3 ? 0.65 : 0.4) ? 2 : 1;
+    const types = [...TYPES].sort(() => Math.random() - 0.5).slice(0, kinds);
+    types.forEach((t) => (order[t] = 1));
+    for (let i = kinds; i < n; i++) order[pick(types)]++;
+  }
   return order;
 }
 
@@ -729,9 +808,9 @@ function newCustomer(style, x, z, slot) {
   m.position.set(x, 0, z);
   scene.add(m);
   const c = {
-    mesh: m, style, slot, order: {}, count: 0, patienceMax: 1, patience: 1,
-    state: 'wait', path: [], speed: 4.2, walkT: Math.random() * 10,
-    bubble: null, mood: 'neutral', exitX: 15, waveT: 0, served: false, spin: false,
+    mesh: m, style, slot, order: {}, gg: 0, needGG: false, needChai: false, gotGG: false, gotChai: false,
+    patienceMax: 1, patience: 1, state: 'wait', path: [], speed: 4.2, walkT: Math.random() * 10,
+    bubble: null, mood: 'neutral', exitX: 15, waveT: 0, served: false, eating: false, spin: false, cup: null, sipClock: 0,
   };
   m.userData.customer = c;
   return c;
@@ -746,8 +825,10 @@ function spawnCustomer() {
   const c = newCustomer(style, fromLeft ? -15 : 15, -4.6, slot);
   c.mesh.rotation.y = fromLeft ? Math.PI / 2 : -Math.PI / 2;
   c.order = makeOrder();
-  c.count = Object.values(c.order).reduce((a, b) => a + b, 0);
-  c.patienceMax = 36 + c.count * 6 - (state.time / DAY_LENGTH) * 10;
+  c.gg = ggCount(c.order);
+  c.needGG = c.gg > 0;
+  c.needChai = !!c.order.chai;
+  c.patienceMax = 36 + c.gg * 6 + (c.needChai ? 10 : 0) - (state.time / DAY_LENGTH) * 10;
   c.patience = c.patienceMax;
   c.state = 'walk';
   c.path = [new THREE.Vector3(SLOTS[slot], 0, -4.6), new THREE.Vector3(SLOTS[slot], 0, CUSTOMER_Z)];
@@ -764,15 +845,20 @@ function setMood(c, mood) {
 function makeBubble(c) {
   const el = document.createElement('div');
   el.className = 'bubble';
-  const items = TYPES.filter((t) => c.order[t])
-    .map((t) => `<div class="chip"><span class="drop" style="background:${WATER[t].css}"></span>${WATER[t].name}<span class="n">×${c.order[t]}</span></div>`)
+  let items = TYPES.filter((t) => c.order[t])
+    .map((t) => `<div class="chip" data-part="gg"><span class="drop" style="background:${WATER[t].css}"></span>${WATER[t].name}<span class="n">×${c.order[t]}</span></div>`)
     .join('');
-  el.innerHTML = `<div class="say">${pick(SAYINGS)}</div><div class="items">${items}</div><div class="patience"><i></i></div>`;
+  if (c.needChai) items += `<div class="chip" data-part="chai"><span class="drop cup"></span>Chai<span class="n">×1</span></div>`;
+  const say = c.needGG ? pick(SAYINGS) : pick(CHAI_SAYINGS);
+  el.innerHTML = `<div class="say">${say}</div><div class="items">${items}</div><div class="patience"><i></i></div>`;
   el._customer = c;
-  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); tryServe(c); });
+  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); serveAny(c); });
   labelsEl.appendChild(el);
   c.bubble = el;
   c.bar = el.querySelector('.patience i');
+}
+function markDone(c, part) {
+  c.bubble?.querySelectorAll(`[data-part="${part}"]`).forEach((ch) => ch.classList.add('done'));
 }
 
 function removeBubble(c) {
@@ -785,6 +871,7 @@ function removeBubble(c) {
 
 function customerLeave(c, mood) {
   c.state = 'leave';
+  c.served = true;
   setMood(c, mood);
   removeBubble(c);
   c.path = [new THREE.Vector3(c.mesh.position.x, 0, -4.6), new THREE.Vector3(c.exitX, 0, -4.6)];
@@ -794,14 +881,28 @@ function customerLeave(c, mood) {
 }
 
 const headPos = (c) => c.mesh.userData.parts.head.getWorldPosition(new THREE.Vector3());
+const lerpTo = (obj, key, target, k) => (obj[key] += (target - obj[key]) * k);
 
 function updateCustomers(dt) {
-  const look = drag.obj ? drag.obj.position : state.working ? state.working.mesh.position : null;
+  const look = drag.obj ? drag.obj.position : state.puris[0]?.mesh.position || state.chai?.mesh.position || null;
   for (let i = state.customers.length - 1; i >= 0; i--) {
     const c = state.customers[i];
     const m = c.mesh;
     const p = m.userData.parts;
     c.walkT += dt;
+    // the arm holding a kulhad: hold it up, and take a sip every few seconds
+    const holdArm = c.cup ? p.armR : null;
+    const waveArm = c.cup ? p.armL : p.armR;
+    const waveSide = c.cup ? -1 : 1;
+    if (holdArm) {
+      c.sipClock += dt;
+      const ph = c.sipClock % 3.6;
+      const sipping = ph < 0.75 && c.state === 'wait';
+      if (sipping && !c.sipping && state.phase === 'play') sfx.slurp();
+      c.sipping = sipping;
+      lerpTo(holdArm.rotation, 'x', sipping ? -2.45 : -1.5, 0.15);
+      lerpTo(holdArm.rotation, 'z', sipping ? -0.25 : 0.15, 0.15);
+    }
     if (c.state === 'walk' || c.state === 'leave') {
       const target = c.path[0];
       const d = target.clone().sub(m.position); d.y = 0;
@@ -824,8 +925,7 @@ function updateCustomers(dt) {
         }
       } else {
         m.position.addScaledVector(d.normalize(), step);
-        const targetRot = Math.atan2(d.x, d.z);
-        let diff = targetRot - m.rotation.y;
+        let diff = Math.atan2(d.x, d.z) - m.rotation.y;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         m.rotation.y += diff * Math.min(1, dt * 10);
       }
@@ -836,15 +936,20 @@ function updateCustomers(dt) {
       const sq = 1 + Math.cos(ph * 2) * 0.04;
       p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
       p.armL.rotation.x = Math.sin(ph) * 0.7;
-      p.armR.rotation.x = -Math.sin(ph) * 0.7;
+      if (!holdArm) p.armR.rotation.x = -Math.sin(ph) * 0.7;
+      if (c.waveT > 0 && c.state === 'leave') {
+        c.waveT -= dt;
+        lerpTo(waveArm.rotation, 'z', waveSide * (2.5 + Math.sin(c.walkT * 14) * 0.35), 0.3);
+      }
       p.head.rotation.y *= 0.9;
     } else if (c.state === 'wait') {
       if (!c.spin) {
-        let diff = Math.atan2(Math.sin(-m.rotation.y), Math.cos(-m.rotation.y));
+        const diff = Math.atan2(Math.sin(-m.rotation.y), Math.cos(-m.rotation.y));
         m.rotation.y += diff * Math.min(1, dt * 8);
       }
       p.body.rotation.z *= 0.85;
-      p.armL.rotation.x *= 0.85; p.armR.rotation.x *= 0.85;
+      p.armL.rotation.x *= 0.85;
+      if (!holdArm) p.armR.rotation.x *= 0.85;
       const br = Math.sin(c.walkT * 2.4) * 0.018;
       p.body.scale.set(1 + br, 1 - br, 1 + br);
       if (c.mood === 'happy') p.body.position.y = Math.abs(Math.sin(c.walkT * 10)) * 0.3;
@@ -852,18 +957,18 @@ function updateCustomers(dt) {
       // waving
       if (c.waveT > 0) {
         c.waveT -= dt;
-        p.armR.rotation.z += (2.5 + Math.sin(c.walkT * 14) * 0.35 - p.armR.rotation.z) * 0.3;
-      } else p.armR.rotation.z += (0.35 - p.armR.rotation.z) * 0.15;
-      p.armL.rotation.z += (-0.35 - p.armL.rotation.z) * 0.15;
-      // watch the gol gappa being made
-      if (!c.served) {
+        lerpTo(waveArm.rotation, 'z', waveSide * (2.5 + Math.sin(c.walkT * 14) * 0.35), 0.3);
+      } else lerpTo(waveArm.rotation, 'z', waveSide * 0.35, 0.15);
+      if (!c.cup) lerpTo(p.armL.rotation, 'z', -0.35, 0.15);
+      // watch the food being made
+      if (!c.served && !c.eating) {
         let yaw = 0, pitch = 0;
         if (look) {
           yaw = clamp(Math.atan2(look.x - m.position.x, look.z - m.position.z) * 0.7, -0.6, 0.6);
           pitch = 0.1;
         }
-        p.head.rotation.y += (yaw - p.head.rotation.y) * 0.1;
-        p.head.rotation.x += (pitch - p.head.rotation.x) * 0.1;
+        lerpTo(p.head.rotation, 'y', yaw, 0.1);
+        lerpTo(p.head.rotation, 'x', pitch, 0.1);
         p.head.rotation.z = Math.sin(c.walkT * 1.3) * 0.06;
       }
       // blink
@@ -871,7 +976,7 @@ function updateCustomers(dt) {
       p.eyes.forEach((e) => (e.scale.y = blink));
       // title-screen friends wave every now and then
       if (state.phase === 'title' && c.waveT <= 0 && Math.random() < dt * 0.25) c.waveT = 1.4;
-      if (state.phase === 'play' && !c.served) {
+      if (state.phase === 'play' && !c.served && !c.eating) {
         c.patience -= dt;
         const f = clamp(c.patience / c.patienceMax, 0, 1);
         if (c.bar) {
@@ -879,10 +984,11 @@ function updateCustomers(dt) {
           c.bar.style.background = f > 0.5 ? '#6cc04a' : f > 0.25 ? '#ffb52e' : '#ff5a4a';
         }
         if (f < 0.25 && c.mood === 'neutral') setMood(c, 'sad');
+        if (f >= 0.25 && c.mood === 'sad') setMood(c, 'neutral');
         if (f < 0.25) {
           p.body.position.x = Math.sin(c.walkT * 30) * 0.03;
           p.sweat.position.y = 0.45 - ((c.walkT * 0.6) % 0.3);
-        }
+        } else p.body.position.x = 0;
         if (c.patience <= 0) {
           state.left++;
           sfx.hmph();
@@ -896,7 +1002,7 @@ function updateCustomers(dt) {
 }
 
 /* =========================================================
-   ACTIONS
+   ACTIONS — gol gappas
    ========================================================= */
 function hint(msg) {
   const el = document.getElementById('hint');
@@ -906,32 +1012,35 @@ function hint(msg) {
   hint.t = setTimeout(() => el.classList.remove('show'), 1700);
   sfx.nope();
 }
-function stepHint() {
-  const w = state.working;
-  if (!w) return hint('Grab a puri from the box first!');
-  if (w.stage === 'plain') return hint('Stuff it with aloo + chana first!');
-  if (w.stage === 'stuffed') return hint('Dunk it in a pani matka!');
-  return hint('Pop it into the bowl!');
+function stepHint(rec) {
+  if (!rec) return hint('Grab a puri from the box first!');
+  if (rec.stage === 'plain') return hint('Stuff it with aloo + chana first!');
+  if (rec.stage === 'stuffed') return hint('Dunk it in a pani matka!');
+  return hint('Pop it into the dona!');
 }
+const firstAt = (stage) => state.puris.find((r) => r.stage === stage);
 
-function setWorking(pm) {
-  pm.userData.dragKind = 'puri';
-  clickables.push(pm);
-  state.working = { mesh: pm, stage: 'plain', type: null };
+function freePlate() {
+  const used = new Set(state.puris.map((r) => r.slot));
+  return [0, 1, 2].find((i) => !used.has(i)) ?? -1;
 }
-function clearWorking() {
-  const w = state.working;
-  if (!w) return;
-  const i = clickables.indexOf(w.mesh);
-  if (i >= 0) clickables.splice(i, 1);
-  state.working = null;
+function removePuri(rec) {
+  const i = state.puris.indexOf(rec);
+  if (i >= 0) state.puris.splice(i, 1);
+  const j = clickables.indexOf(rec.mesh);
+  if (j >= 0) clickables.splice(j, 1);
 }
 
 function spawnPuri() {
+  const slot = freePlate();
   const pm = makePuriMesh();
   pm.position.copy(stations.puris.group.position).add(new THREE.Vector3(0, 0.85, 0.45));
   scene.add(pm);
-  setWorking(pm);
+  const rec = { mesh: pm, stage: 'plain', type: null, slot };
+  pm.userData.dragKind = 'puri';
+  pm.userData.rec = rec;
+  clickables.push(pm);
+  state.puris.push(rec);
   sfx.crunch();
   stations.puris.sq = 1;
   pm.scale.setScalar(0.01);
@@ -940,101 +1049,92 @@ function spawnPuri() {
   return pm;
 }
 
-async function settlePuri(pm) {
-  pm.rotation.set(0, 0, 0);
-  await moveArc(pm, PURI_REST(), 0.35, 0.45);
+async function settlePuri(rec) {
+  rec.mesh.rotation.set(0, 0, 0);
+  await moveArc(rec.mesh, restOf(rec), 0.35, 0.45);
   sfx.land();
-  await squash(pm, 0.28, 0.35, PURI_SCALE);
+  await squash(rec.mesh, 0.28, 0.35, PURI_SCALE);
 }
 
-async function returnPuri() {
-  const w = state.working;
-  if (!w) return;
+async function returnPuri(rec) {
   state.busy = true;
-  await settlePuri(w.mesh);
+  await settlePuri(rec);
   state.busy = false;
 }
 
 async function pickPuri() {
-  if (state.working) return hint('Finish the puri in hand first!');
-  if (bowl.userData.items.length >= BOWL_SLOTS.length) return hint('The bowl is full — serve it!');
+  if (freePlate() < 0) return hint('All 3 plates are busy — finish one first!');
   state.busy = true;
-  await settlePuri(spawnPuri());
+  await settlePuri(spawnPuri().userData.rec);
   state.busy = false;
 }
 
-async function stuffPuri() {
-  const w = state.working;
-  if (!w) return stepHint();
-  if (w.stage !== 'plain') return stepHint();
+async function stuffPuri(rec) {
+  if (!rec || rec.stage !== 'plain') return stepHint(rec || firstAt('stuffed') || firstAt('filled'));
   state.busy = true;
-  w.mesh.rotation.set(0, 0, 0);
+  rec.mesh.rotation.set(0, 0, 0);
   const tray = stations.aloo.group.position;
-  await moveArc(w.mesh, new THREE.Vector3(tray.x, TOP + 0.85, tray.z), 0.3, 0.4);
-  await tween(0.14, (k) => (w.mesh.position.y = TOP + 0.85 - k * 0.35));
+  await moveArc(rec.mesh, new THREE.Vector3(tray.x, TOP + 0.85, tray.z), 0.3, 0.4);
+  await tween(0.14, (k) => (rec.mesh.position.y = TOP + 0.85 - k * 0.35));
   sfx.squish();
   stations.aloo.sq = 1;
-  w.mesh.userData.fill.visible = true;
-  burst(w.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xf2cd5c, 7, 1.3);
-  burst(w.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xc7863d, 4, 1.3);
+  rec.mesh.userData.fill.visible = true;
+  burst(rec.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xf2cd5c, 7, 1.3);
+  burst(rec.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xc7863d, 4, 1.3);
   tween(0.5, (k) => (spoonRef.rotation.z = Math.sin(k * Math.PI * 4) * 0.4 * (1 - k)), linear);
-  squash(w.mesh, 0.3, 0.35, PURI_SCALE);
-  await tween(0.14, (k) => (w.mesh.position.y = TOP + 0.5 + k * 0.35));
-  w.stage = 'stuffed';
-  await settlePuri(w.mesh);
+  squash(rec.mesh, 0.3, 0.35, PURI_SCALE);
+  await tween(0.14, (k) => (rec.mesh.position.y = TOP + 0.5 + k * 0.35));
+  rec.stage = 'stuffed';
+  await settlePuri(rec);
   state.busy = false;
 }
 
-async function dipPuri(type) {
-  const w = state.working;
-  if (!w || w.stage !== 'stuffed') return stepHint();
+async function dipPuri(rec, type) {
+  if (!rec || rec.stage !== 'stuffed') return stepHint(rec || firstAt('plain') || firstAt('filled'));
   state.busy = true;
-  w.mesh.rotation.set(0, 0, 0);
+  rec.mesh.rotation.set(0, 0, 0);
   const pot = pots[type];
   const top = TOP + 0.95;
-  await moveArc(w.mesh, new THREE.Vector3(pot.position.x, top + 0.55, pot.position.z), 0.32, 0.35);
-  await tween(0.2, (k) => (w.mesh.position.y = top + 0.55 - k * 0.75));
+  await moveArc(rec.mesh, new THREE.Vector3(pot.position.x, top + 0.55, pot.position.z), 0.32, 0.35);
+  await tween(0.2, (k) => (rec.mesh.position.y = top + 0.55 - k * 0.75));
   sfx.bloop();
   stations['pot-' + type].sq = 1;
-  const surf = new THREE.Vector3(pot.position.x, top - 0.08, pot.position.z);
-  ripple(surf.clone().add(new THREE.Vector3(0, 0.02, 0)), WATER[type].color);
+  ripple(new THREE.Vector3(pot.position.x, top - 0.06, pot.position.z), WATER[type].color);
   burst(new THREE.Vector3(pot.position.x, top, pot.position.z), WATER[type].color, 14, 2.3);
-  const wm = w.mesh.userData.water.material;
+  const wm = rec.mesh.userData.water.material;
   wm.color.setHex(WATER[type].color);
   wm.emissive.setHex(WATER[type].color);
   wm.emissiveIntensity = 0.2;
-  w.mesh.userData.water.visible = true;
+  rec.mesh.userData.water.visible = true;
   await wait(0.12);
-  await tween(0.2, (k) => (w.mesh.position.y = top - 0.2 + k * 0.75));
-  // a few drips as it comes out
-  burst(w.mesh.position.clone(), WATER[type].color, 4, 0.6, 0.7);
-  w.stage = 'filled';
-  w.type = type;
-  await settlePuri(w.mesh);
+  await tween(0.2, (k) => (rec.mesh.position.y = top - 0.2 + k * 0.75));
+  burst(rec.mesh.position.clone(), WATER[type].color, 4, 0.6, 0.7);
+  rec.stage = 'filled';
+  rec.type = type;
+  await settlePuri(rec);
   state.busy = false;
 }
 
-async function dropInBowl() {
-  const w = state.working;
-  if (!w) return hint(bowl.userData.items.length ? 'Drag the bowl to a customer!' : 'Grab a puri from the box first!');
-  if (w.stage !== 'filled') return stepHint();
+async function dropInBowl(rec) {
+  if (!rec) return hint(bowl.userData.items.length ? 'Drag the dona to a customer!' : 'Grab a puri from the box first!');
+  if (rec.stage !== 'filled') return stepHint(rec);
   const items = bowl.userData.items;
-  if (items.length >= BOWL_SLOTS.length) return hint('The bowl is full — serve it!');
+  if (items.length >= BOWL_SLOTS.length) return hint('The dona is full — serve it!');
   state.busy = true;
-  w.mesh.rotation.set(0, 0, 0);
+  rec.mesh.rotation.set(0, 0, 0);
   const slot = BOWL_SLOTS[items.length];
   const target = bowl.localToWorld(new THREE.Vector3(...slot));
-  await moveArc(w.mesh, target, 0.32, 0.55);
-  bowl.attach(w.mesh);
-  w.mesh.position.set(...slot);
-  w.mesh.scale.set(0.82, 0.72, 0.82);
-  w.mesh.rotation.set(rand(-0.12, 0.12), rand(0, 6), rand(-0.12, 0.12));
-  items.push(w.type);
-  bowl.userData.meshes.push(w.mesh);
+  await moveArc(rec.mesh, target, 0.32, 0.55);
+  removePuri(rec);
+  bowl.attach(rec.mesh);
+  rec.mesh.position.set(...slot);
+  rec.mesh.scale.set(0.82, 0.72, 0.82);
+  rec.mesh.rotation.set(rand(-0.12, 0.12), rand(0, 6), rand(-0.12, 0.12));
+  items.push(rec.type);
+  bowl.userData.meshes.push(rec.mesh);
   sfx.plop();
   squash(bowl, 0.15, 0.35, BOWL_SCALE);
   sparkles(target, 4, 0.3);
-  clearWorking();
   state.busy = false;
   updateTossBtn();
 }
@@ -1054,29 +1154,47 @@ async function returnBowl() {
   state.busy = false;
 }
 
-async function tryServe(c) {
+const canTakeBowl = (c) => c.state === 'wait' && !c.served && !c.eating && c.needGG && !c.gotGG;
+const canTakeChai = (c) => c.state === 'wait' && !c.served && !c.eating && c.needChai && !c.gotChai;
+
+// tap/click on a customer: hand over whatever fits their order
+function serveAny(c) {
+  if (state.phase !== 'play' || state.busy || drag.obj) return;
+  const hasBowl = bowl.userData.items.length > 0;
+  const hasChai = state.chai?.stage === 'full';
+  if (hasBowl && canTakeBowl(c)) return serveBowl(c);
+  if (hasChai && canTakeChai(c)) return serveChai(c);
+  if (hasBowl) return serveBowl(c);
+  if (hasChai) return serveChai(c);
+  hint('Make their order first!');
+}
+
+async function serveBowl(c) {
   if (state.phase !== 'play' || state.busy || c.state !== 'wait' || c.served) return;
   const b = bowl;
-  if (!b.userData.items.length) return hint(state.working ? 'Finish the puri and pop it in the bowl!' : 'Make their gol gappas first!');
+  if (!b.userData.items.length) return hint('Make their gol gappas first!');
+  if (c.eating) { hint('Let them finish eating first!'); return returnBowl(); }
+  if (!c.needGG) { hint('They only want chai!'); return returnBowl(); }
+  if (c.gotGG) { hint('They already had their gol gappas!'); return returnBowl(); }
   state.busy = true;
-  c.served = true;
   const correct = bowlMatches(c.order);
   dropBowl(b);
   bowl = null;
-  removeBubble(c);
   b.rotation.set(0, 0, 0);
   sfx.whoosh();
+  if (!correct) { c.served = true; removeBubble(c); }
+  else c.eating = true;
   await moveArc(b, new THREE.Vector3(c.mesh.position.x, TOP, -1.5), 0.45, 0.9);
   sfx.land();
   squash(b, 0.2, 0.4, BOWL_SCALE);
   newBowl(true);
   state.busy = false;
   updateTossBtn();
-  if (correct) eatAndPay(c, b);
+  if (correct) eatGolgappas(c, b);
   else rejectOrder(c, b);
 }
 
-async function eatAndPay(c, b) {
+async function eatGolgappas(c, b) {
   const p = c.mesh.userData.parts;
   setMood(c, 'happy');
   sparkles(headPos(c).add(new THREE.Vector3(0, 0.6, 0.3)), 5);
@@ -1098,27 +1216,12 @@ async function eatAndPay(c, b) {
     p.head.scale.set(1, 1, 1);
     p.cheeks.forEach((ch) => ch.scale.set(1.2, 0.8, 1));
   }
-  // paid and happy!
-  const f = clamp(c.patience / c.patienceMax, 0, 1);
-  const tip = Math.round(f * 3) * 5;
-  const earned = c.count * PRICE_PER_PURI + tip;
-  state.coins += earned;
-  state.happy++;
-  setMood(c, 'happy');
-  sfx.yum();
-  setTimeout(() => sfx.yay(), 150);
-  const hp = headPos(c);
-  hearts(hp.clone().add(new THREE.Vector3(0, 0.7, 0.5)), 6);
-  floatText(headScreen(c), `+₹${earned}${tip ? ' tip!' : ''}`, 'good');
-  c.spin = true;
-  tween(0.65, (k) => { c.mesh.position.y = Math.sin(k * Math.PI) * 0.9; c.mesh.rotation.y = k * Math.PI * 2; })
-    .then(() => { c.mesh.position.y = 0; c.mesh.rotation.y = 0; c.spin = false; });
-  flyCoins(hp, Math.min(6, Math.ceil(earned / 8)));
-  bumpHud();
   tween(0.3, (k) => b.scale.setScalar(1.25 * (1 - k) + 0.001)).then(() => scene.remove(b));
-  await wait(1.2);
-  c.waveT = 2.5;
-  customerLeave(c, 'happy');
+  c.eating = false;
+  c.gotGG = true;
+  markDone(c, 'gg');
+  pay(c, c.gg * PRICE_PER_PURI);
+  partServed(c);
 }
 
 async function rejectOrder(c, b) {
@@ -1135,6 +1238,45 @@ async function rejectOrder(c, b) {
   customerLeave(c, 'angry');
 }
 
+function pay(c, amount) {
+  state.coins += amount;
+  sfx.yum();
+  floatText(headScreen(c), `+₹${amount}`, 'good');
+  flyCoins(headPos(c), Math.max(1, Math.min(4, Math.ceil(amount / 8))));
+  bumpHud();
+}
+
+// one part of the order delivered: finish up, or wait happily for the rest
+function partServed(c) {
+  if ((!c.needGG || c.gotGG) && (!c.needChai || c.gotChai)) return finishCustomer(c);
+  c.patience = Math.min(c.patienceMax, c.patience + c.patienceMax * 0.35);
+  setMood(c, 'neutral');
+  sparkles(headPos(c).add(new THREE.Vector3(0, 0.7, 0.3)), 4);
+}
+
+async function finishCustomer(c) {
+  c.served = true;
+  removeBubble(c);
+  const f = clamp(c.patience / c.patienceMax, 0, 1);
+  const tip = Math.round(f * 3) * 5;
+  state.happy++;
+  setMood(c, 'happy');
+  setTimeout(() => sfx.yay(), 150);
+  hearts(headPos(c).add(new THREE.Vector3(0, 0.7, 0.5)), 6);
+  if (tip) {
+    state.coins += tip;
+    setTimeout(() => floatText(headScreen(c), `Tip +₹${tip}!`, 'good'), 350);
+    flyCoins(headPos(c), 2);
+  }
+  bumpHud();
+  c.spin = true;
+  tween(0.65, (k) => { c.mesh.position.y = Math.sin(k * Math.PI) * 0.9; c.mesh.rotation.y = k * Math.PI * 2; })
+    .then(() => { c.mesh.position.y = 0; c.mesh.rotation.y = 0; c.spin = false; });
+  await wait(1.2);
+  c.waveT = 2.5;
+  customerLeave(c, 'happy');
+}
+
 const coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.04, 18);
 const coinMat = M(0xffc23d, { metalness: 0.6, roughness: 0.3 });
 async function flyCoins(from, n) {
@@ -1143,8 +1285,8 @@ async function flyCoins(from, n) {
     const c = mesh(coinGeo, coinMat, { cast: false });
     c.position.copy(from).add(new THREE.Vector3(rand(-0.3, 0.3), 0.2, 0.3));
     c.rotation.x = Math.PI / 2;
-    tween(0.6, (k) => (c.rotation.y = k * 12), linear);
-    moveArc(c, box, 0.6, 1.4).then(() => {
+    tween(0.7, (k) => (c.rotation.y = k * 12), linear);
+    moveArc(c, box, 0.7, 1.6).then(() => {
       scene.remove(c);
       addCoins(1);
       sfx.clink();
@@ -1152,22 +1294,21 @@ async function flyCoins(from, n) {
     });
     await wait(0.09);
   }
-  setTimeout(() => sfx.coin(), 450);
+  setTimeout(() => sfx.coin(), 500);
 }
 
-async function tossBowl() {
+async function tossAll() {
   if (state.busy || state.phase !== 'play' || drag.obj) return;
   state.busy = true;
   sfx.toss();
-  const objs = [];
-  if (state.working) objs.push(state.working.mesh);
+  const objs = state.puris.map((r) => r.mesh);
   const hadItems = bowl.userData.items.length > 0;
   if (hadItems) { objs.push(bowl); dropBowl(bowl); }
+  [...state.puris].forEach(removePuri);
   const start = objs.map((o) => o.scale.clone());
   await tween(0.3, (k) => objs.forEach((o, i) => { o.scale.copy(start[i]).multiplyScalar(1 - k + 0.001); o.rotation.y += 0.3; }));
   objs.forEach((o) => scene.remove(o));
   if (hadItems) newBowl(true);
-  clearWorking();
   state.busy = false;
   updateTossBtn();
 }
@@ -1184,13 +1325,119 @@ function addCoins(n) {
 }
 
 /* =========================================================
+   ACTIONS — chai
+   ========================================================= */
+function spawnChai() {
+  const cup = makeKulhad();
+  cup.position.copy(KULHAD_POS).add(new THREE.Vector3(0, 0.6, 0));
+  scene.add(cup);
+  cup.userData.dragKind = 'chai';
+  clickables.push(cup);
+  state.chai = { mesh: cup, stage: 'empty' };
+  sfx.clay();
+  stations.kulhads.sq = 1;
+  cup.scale.setScalar(0.01);
+  tween(0.3, (k) => cup.scale.setScalar(1.45 * k + 0.01), easeOutBack);
+  return cup;
+}
+function removeChai() {
+  const ch = state.chai;
+  if (!ch) return;
+  const i = clickables.indexOf(ch.mesh);
+  if (i >= 0) clickables.splice(i, 1);
+  state.chai = null;
+}
+async function settleChai() {
+  const cup = state.chai.mesh;
+  cup.rotation.set(0, 0, 0);
+  await moveArc(cup, CHAI_SPOT, 0.32, 0.4);
+  sfx.clay();
+  await squash(cup, 0.25, 0.35, KULHAD_SCALE);
+}
+async function returnChai() {
+  if (!state.chai) return;
+  state.busy = true;
+  await settleChai();
+  state.busy = false;
+}
+async function pickKulhad() {
+  if (state.chai) return hint(state.chai.stage === 'full' ? 'Serve this chai first!' : 'Pour chai into this kulhad!');
+  state.busy = true;
+  spawnChai();
+  await settleChai();
+  state.busy = false;
+}
+
+async function pourChai() {
+  const ch = state.chai;
+  if (!ch) return hint('Grab a kulhad first!');
+  if (ch.stage === 'full') return hint('This chai is ready — drag it to a customer!');
+  state.busy = true;
+  const cup = ch.mesh;
+  cup.rotation.set(0, 0, 0);
+  await moveArc(cup, CHAI_SPOT, 0.3, 0.4);
+  // lift and tip the kettle
+  await tween(0.35, (k) => { kettle.position.y = KETTLE_POS.y + k * 0.3; kettle.rotation.x = k * 0.72; });
+  sfx.pour();
+  const fill = cup.userData.fill;
+  fill.visible = true;
+  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.028, 1, 8), chaiMat);
+  scene.add(stream);
+  const tip = spoutTip.getWorldPosition(new THREE.Vector3());
+  const end = new THREE.Vector3();
+  await tween(0.85, (k) => {
+    fill.position.y = 0.03 + k * 0.24;
+    fill.scale.setScalar(0.72 + k * 0.28);
+    end.set(CHAI_SPOT.x, CHAI_SPOT.y + fill.position.y * KULHAD_SCALE.y, CHAI_SPOT.z);
+    stream.position.lerpVectors(tip, end, 0.5);
+    stream.scale.set(1 + Math.sin(k * 40) * 0.1, tip.distanceTo(end), 1);
+    stream.quaternion.setFromUnitVectors(UPV, end.clone().sub(tip).normalize());
+  }, linear);
+  scene.remove(stream);
+  await tween(0.3, (k) => { kettle.position.y = KETTLE_POS.y + (1 - k) * 0.3; kettle.rotation.x = (1 - k) * 0.72; });
+  ch.stage = 'full';
+  sparkles(CHAI_SPOT.clone().add(new THREE.Vector3(0, 0.5, 0)), 4, 0.25);
+  await squash(cup, 0.2, 0.3, KULHAD_SCALE);
+  state.busy = false;
+}
+
+async function serveChai(c) {
+  const ch = state.chai;
+  if (!ch || ch.stage !== 'full') return hint('Pour a kulhad of chai first!');
+  if (c.state !== 'wait' || c.served) return returnChai();
+  if (!c.needChai) { hint("They didn't order chai!"); return returnChai(); }
+  if (c.gotChai) { hint('They already have their chai!'); return returnChai(); }
+  if (c.eating) { hint('Let them finish eating first!'); return returnChai(); }
+  state.busy = true;
+  const cup = ch.mesh;
+  removeChai();
+  cup.rotation.set(0, 0, 0);
+  c.gotChai = true; // reserve straight away so nothing else is handed over mid-flight
+  sfx.whoosh();
+  const arm = c.mesh.userData.parts.armR;
+  arm.rotation.set(-1.5, 0, 0.15);
+  c.mesh.updateMatrixWorld(true);
+  await moveArc(cup, arm.localToWorld(new THREE.Vector3(0, -0.62, 0)), 0.45, 0.8);
+  arm.attach(cup);
+  cup.position.set(0, -0.64, 0);
+  cup.rotation.set(1.5, 0, 0);
+  c.cup = cup;
+  c.sipClock = 1.2;
+  sfx.clay();
+  state.busy = false;
+  markDone(c, 'chai');
+  pay(c, PRICE_CHAI);
+  partServed(c);
+}
+
+/* =========================================================
    INPUT — drag & drop (taps still work too)
    ========================================================= */
 const ray = new THREE.Raycaster();
 const ptr = new THREE.Vector2();
 let hovered = null;
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(TOP + 1.3));
-const drag = { obj: null, kind: null, sx: 0, sy: 0, moved: false, fresh: false, goal: new THREE.Vector3(), prev: new THREE.Vector3(), target: null, tap: null };
+const drag = { obj: null, kind: null, rec: null, sx: 0, sy: 0, moved: false, fresh: false, goal: new THREE.Vector3(), prev: new THREE.Vector3(), target: null, tap: null };
 
 function setRay(e) {
   ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -1219,11 +1466,12 @@ function dropTarget(e) {
   if (t?.userData.customer) return { customer: t.userData.customer };
   if (t?.userData.station) return { station: t.userData.station };
   if (t?.userData.dragKind === 'bowl') return { station: 'bowl' };
-  if (drag.kind !== 'puri') return null;
-  // be forgiving: whatever station the puri is hovering over
+  if (drag.kind === 'bowl' || (drag.kind === 'chai' && state.chai?.stage === 'full')) return null;
+  // be forgiving: whatever station the thing is hovering over
   let best = null, bd = 0.95;
   for (const [id, st] of Object.entries(stations)) {
-    if (!st.ring || id === 'puris') continue;
+    if (!st.ring || id === 'puris' || id === 'kulhads') continue;
+    if ((drag.kind === 'chai') !== (id === 'kettle')) continue;
     const d = Math.hypot(drag.obj.position.x - st.group.position.x, drag.obj.position.z - st.group.position.z);
     if (d < bd) { bd = d; best = { station: id }; }
   }
@@ -1232,12 +1480,16 @@ function dropTarget(e) {
 
 function validDrop(t) {
   if (!t) return false;
-  if (drag.kind === 'bowl') return !!t.customer && t.customer.state === 'wait' && !t.customer.served;
-  const w = state.working;
-  if (!w || !t.station) return false;
-  if (t.station === 'aloo') return w.stage === 'plain';
-  if (t.station.startsWith('pot-')) return w.stage === 'stuffed';
-  if (t.station === 'bowl') return w.stage === 'filled' && bowl.userData.items.length < BOWL_SLOTS.length;
+  if (drag.kind === 'bowl') return !!t.customer && canTakeBowl(t.customer);
+  if (drag.kind === 'chai') {
+    if (state.chai?.stage === 'empty') return t.station === 'kettle';
+    return !!t.customer && canTakeChai(t.customer);
+  }
+  const rec = drag.rec;
+  if (!rec || !t.station) return false;
+  if (t.station === 'aloo') return rec.stage === 'plain';
+  if (t.station.startsWith('pot-')) return rec.stage === 'stuffed';
+  if (t.station === 'bowl') return rec.stage === 'filled' && bowl.userData.items.length < BOWL_SLOTS.length;
   return false;
 }
 
@@ -1248,6 +1500,7 @@ function updateDragGoal(e) {
     hit.x = clamp(hit.x, -4.8, 4.8);
     hit.z = clamp(hit.z, -2.3, 2.2);
     if (drag.kind === 'bowl') hit.y -= 0.75;
+    if (drag.kind === 'chai') hit.y -= 0.45;
     drag.goal.copy(hit);
   }
 }
@@ -1255,6 +1508,7 @@ function updateDragGoal(e) {
 function startDrag(e, obj, kind) {
   drag.obj = obj;
   drag.kind = kind;
+  drag.rec = kind === 'puri' ? obj.userData.rec : null;
   drag.target = null;
   try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   updateDragGoal(e);
@@ -1287,14 +1541,15 @@ canvas.addEventListener('pointerdown', (e) => {
   if (t.userData.customer) { drag.tap = t; return; }
   const id = t.userData.station;
   const kind = t.userData.dragKind;
-  const w = state.working;
-  if (kind === 'puri' || (id === 'puris' && w)) return startDrag(e, w.mesh, 'puri');
+  if (kind === 'puri') return startDrag(e, t, 'puri');
+  if (kind === 'chai' || (id === 'kulhads' && state.chai)) return startDrag(e, state.chai.mesh, 'chai');
+  if (id === 'kulhads') { drag.fresh = true; return startDrag(e, spawnChai(), 'chai'); }
   if (id === 'puris') {
-    if (bowl.userData.items.length >= BOWL_SLOTS.length) return hint('The bowl is full — serve it!');
+    if (freePlate() < 0) return hint('All 3 plates are busy — finish one first!');
     drag.fresh = true;
     return startDrag(e, spawnPuri(), 'puri');
   }
-  if ((kind === 'bowl' || id === 'bowl') && bowl.userData.items.length && !(w && w.stage === 'filled')) return startDrag(e, bowl, 'bowl');
+  if ((kind === 'bowl' || id === 'bowl') && bowl.userData.items.length) return startDrag(e, bowl, 'bowl');
   drag.tap = t;
 });
 
@@ -1312,29 +1567,42 @@ canvas.addEventListener('pointermove', (e) => {
   if (state.phase !== 'play') return;
   const t = findTarget(e);
   hovered = t?.userData.station ? t : null;
-  const grabbable = t && (t.userData.dragKind || t.userData.station === 'puris' || (t.userData.station === 'bowl' && bowl.userData.items.length));
+  const id = t?.userData.station;
+  const grabbable = t && (t.userData.dragKind || id === 'puris' || id === 'kulhads' || (id === 'bowl' && bowl.userData.items.length));
   canvas.style.cursor = grabbable ? 'grab' : t ? 'pointer' : 'default';
 });
 
 function onUp(e) {
   if (drag.obj) {
-    const { kind, moved } = drag;
+    const { kind, moved, rec } = drag;
     const t = moved ? dropTarget(e) : null;
     const ok = validDrop(t);
     endDrag(e);
     if (kind === 'puri') {
       if (ok) {
-        if (t.station === 'aloo') stuffPuri();
-        else if (t.station.startsWith('pot-')) dipPuri(stations[t.station].type);
-        else dropInBowl();
+        if (t.station === 'aloo') stuffPuri(rec);
+        else if (t.station.startsWith('pot-')) dipPuri(rec, stations[t.station].type);
+        else dropInBowl(rec);
       } else {
-        if (moved && t) stepHint();
-        returnPuri();
+        if (moved && t) stepHint(rec);
+        returnPuri(rec);
+      }
+    } else if (kind === 'chai') {
+      if (ok) {
+        if (t.station === 'kettle') pourChai();
+        else serveChai(t.customer);
+      } else {
+        if (moved && t?.customer) hint(state.chai?.stage === 'full' ? (t.customer.needChai ? 'Let them finish first!' : "They didn't order chai!") : 'Pour chai into it first!');
+        else if (moved && t) hint(state.chai?.stage === 'full' ? 'Drag the chai to a customer!' : 'Drop the kulhad on the kettle!');
+        returnChai();
       }
     } else if (ok) {
-      tryServe(t.customer);
+      serveBowl(t.customer);
+    } else if (!moved) {
+      // a tap on the dona: drop in the next ready puri
+      returnBowl().then(() => { const r = firstAt('filled'); if (r) dropInBowl(r); });
     } else {
-      if (moved) hint('Drop the bowl on a customer!');
+      hint(t?.customer && !t.customer.needGG ? 'They only want chai!' : 'Drop the dona on a customer!');
       returnBowl();
     }
     return;
@@ -1342,18 +1610,21 @@ function onUp(e) {
   const t = drag.tap;
   drag.tap = null;
   if (!t || state.busy || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 12) return;
-  if (t.userData.customer) return tryServe(t.userData.customer);
+  if (t.userData.customer) return serveAny(t.userData.customer);
   const id = t.userData.station || (t.userData.dragKind === 'bowl' ? 'bowl' : null);
-  if (id === 'aloo') stuffPuri();
-  else if (id?.startsWith('pot-')) dipPuri(stations[id].type);
-  else if (id === 'bowl') dropInBowl();
+  if (id === 'aloo') stuffPuri(firstAt('plain'));
+  else if (id?.startsWith('pot-')) dipPuri(firstAt('stuffed'), stations[id].type);
+  else if (id === 'bowl') dropInBowl(firstAt('filled'));
+  else if (id === 'kettle') pourChai();
 }
 canvas.addEventListener('pointerup', onUp);
 canvas.addEventListener('pointercancel', (e) => {
   if (!drag.obj) return;
-  const kind = drag.kind;
+  const { kind, rec } = drag;
   endDrag(e);
-  if (kind === 'puri') returnPuri(); else returnBowl();
+  if (kind === 'puri') returnPuri(rec);
+  else if (kind === 'chai') returnChai();
+  else returnBowl();
 });
 
 /* =========================================================
@@ -1390,25 +1661,33 @@ function bumpHud() {
 }
 
 function updateTossBtn() {
-  const show = state.phase === 'play' && (state.working || (bowl && bowl.userData.items.length));
+  const show = state.phase === 'play' && (state.puris.length || (bowl && bowl.userData.items.length));
   $('toss').classList.toggle('hidden', !show);
 }
 
-function currentStep() {
-  const w = state.working;
-  if (!w) return bowl && bowl.userData.items.length ? -1 : 0; // -1 = add more or serve
-  return { plain: 1, stuffed: 2, filled: 3 }[w.stage];
-}
+const waitingNow = () => state.customers.filter((c) => c.state === 'wait' && !c.served);
 
 function updateGuides(t, dt) {
-  const step = currentStep();
   const hasBowl = bowl && bowl.userData.items.length > 0;
+  const waiting = waitingNow();
+  const wantGG = waiting.some((c) => c.needGG && !c.gotGG);
+  const wantChai = waiting.some((c) => c.needChai && !c.gotChai);
+  // which gol gappa steps are live right now
+  const steps = new Set();
+  for (const r of state.puris) steps.add({ plain: 1, stuffed: 2, filled: 3 }[r.stage]);
+  if (hasBowl) steps.add(4);
+  if (!state.puris.length && freePlate() >= 0 && (wantGG || !wantChai)) steps.add(0);
   const active = new Set();
-  if (drag.kind === 'bowl' && drag.obj) { /* rings off while carrying the bowl */ }
-  else if (step === 0 || step === -1) active.add('puris');
-  else if (step === 1) active.add('aloo');
-  else if (step === 2) TYPES.forEach((ty) => active.add('pot-' + ty));
-  else if (step === 3) active.add('bowl');
+  if (!(drag.obj && drag.kind !== 'puri')) {
+    if (steps.has(0)) active.add('puris');
+    if (steps.has(1)) active.add('aloo');
+    if (steps.has(2)) TYPES.forEach((ty) => active.add('pot-' + ty));
+    if (steps.has(3)) active.add('bowl');
+  }
+  // chai guide
+  const chaiStep = state.chai ? (state.chai.stage === 'empty' ? 1 : 2) : wantChai ? 0 : -1;
+  if (chaiStep === 0) active.add('kulhads');
+  if (chaiStep === 1) active.add('kettle');
   const pulse = 0.55 + Math.sin(t * 6) * 0.35;
   for (const [id, st] of Object.entries(stations)) {
     if (!st.ring) continue;
@@ -1416,7 +1695,7 @@ function updateGuides(t, dt) {
     st.ring.material.opacity = pulse;
     const rs = 1 + Math.sin(t * 6) * 0.04;
     st.ring.scale.set(rs, rs, 1);
-    st.arrow.visible = st.ring.visible && !id.startsWith('pot-') && !(drag.obj && id === 'puris');
+    st.arrow.visible = st.ring.visible && !id.startsWith('pot-') && !(drag.obj && (id === 'puris' || id === 'kulhads'));
     st.arrow.position.y = st.anchor.y + 0.25 + Math.abs(Math.sin(t * 5)) * 0.25;
     st.arrow.rotation.y = t * 2;
     // hover bump + jelly wobble
@@ -1426,23 +1705,24 @@ function updateGuides(t, dt) {
     const s = st.baseScale * (1 + st.hv * 0.07);
     st.group.scale.set(s * (1 + wob), s * (1 - wob), s * (1 + wob));
   }
-  const now = step === -1 ? 4 : step;
-  document.querySelectorAll('.step').forEach((el) => {
-    const i = +el.dataset.step;
-    el.classList.toggle('now', i === now || (step === -1 && i === 0));
-    el.classList.toggle('done', step !== -1 && i < now);
-  });
-  for (const c of state.customers) if (c.bubble) c.bubble.classList.toggle('ready', hasBowl && !state.working);
+  document.querySelectorAll('#steps .step').forEach((el) => el.classList.toggle('now', steps.has(+el.dataset.step)));
+  $('chai-steps').classList.toggle('hidden', state.phase !== 'play' || chaiStep < 0);
+  document.querySelectorAll('#chai-steps .step').forEach((el) => el.classList.toggle('now', +el.dataset.step === chaiStep));
+  const chaiReady = state.chai?.stage === 'full';
+  for (const c of state.customers) {
+    if (c.bubble) c.bubble.classList.toggle('ready', (hasBowl && canTakeBowl(c)) || (chaiReady && canTakeChai(c)));
+  }
 }
 
 function updateLabels() {
-  const glow = state.phase === 'play' && currentStep() === 2;
+  const panGlow = state.phase === 'play' && state.puris.some((r) => r.stage === 'stuffed');
+  const chaiGlow = state.phase === 'play' && state.chai?.stage === 'empty';
   for (const l of potLabels) {
     const s = toScreen(l.pos);
     l.el.style.left = s.x + 'px';
     l.el.style.top = s.y + 'px';
     l.el.style.display = state.phase === 'play' ? '' : 'none';
-    l.el.classList.toggle('glow', glow);
+    l.el.classList.toggle('glow', l.kind === 'chai' ? chaiGlow : panGlow);
   }
   for (const c of state.customers) {
     if (!c.bubble) continue;
@@ -1458,7 +1738,20 @@ function clockText() {
   return `${((h + 11) % 12) + 1}:${String(mm - (mm % 5)).padStart(2, '0')} PM`;
 }
 
-// little ambient life: rippling pani, bubbles, twinkly lights
+function puff(pos, size = 0.1, rise = 1) {
+  const m = new THREE.Mesh(partGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, roughness: 1, depthWrite: false }));
+  m.position.copy(pos);
+  const drift = rand(-0.2, 0.2);
+  addFx(m, 1.2, (k, dt, o) => {
+    o.position.y += dt * 0.6 * rise;
+    o.position.x += drift * dt;
+    o.scale.setScalar((size + k * size * 2.5) / 0.05);
+    o.material.opacity = 0.55 * (1 - k);
+  });
+}
+
+// little ambient life: rippling pani, bubbles, twinkly lights, flames and chai steam
+let steamT = 0;
 function updateAmbient(t, dt) {
   TYPES.forEach((ty, i) => {
     const pot = pots[ty];
@@ -1477,6 +1770,14 @@ function updateAmbient(t, dt) {
     }
   });
   bulbs.forEach((m, i) => (m.emissiveIntensity = 0.55 + 0.45 * Math.sin(t * 2.5 + i * 1.7)));
+  flames.forEach((f, i) => (f.scale.y = 0.8 + Math.abs(Math.sin(t * 14 + i * 2.1)) * 0.5));
+  steamT -= dt;
+  if (steamT <= 0) {
+    steamT = 0.45;
+    puff(spoutTip.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0.05)), 0.06);
+    if (state.chai?.stage === 'full' && drag.obj !== state.chai.mesh && !state.busy) puff(state.chai.mesh.position.clone().add(new THREE.Vector3(rand(-0.1, 0.1), 0.48, 0)), 0.05);
+    for (const c of state.customers) if (c.cup && Math.random() < 0.5) puff(c.cup.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.45, 0)), 0.04);
+  }
 }
 
 /* =========================================================
@@ -1495,11 +1796,12 @@ function clearCustomers() {
 function startDay() {
   wakeAudio();
   clearCustomers();
-  if (state.working) { scene.remove(state.working.mesh); clearWorking(); }
+  [...state.puris].forEach((r) => { scene.remove(r.mesh); removePuri(r); });
+  if (state.chai) { scene.remove(state.chai.mesh); removeChai(); }
   if (bowl) { scene.remove(bowl); dropBowl(bowl); }
   newBowl(false);
   coinStack.clear();
-  Object.assign(state, { phase: 'play', time: 0, coins: 0, happy: 0, wrong: 0, left: 0, nextSpawn: 1.2, busy: false, working: null, closing: false });
+  Object.assign(state, { phase: 'play', time: 0, coins: 0, happy: 0, wrong: 0, left: 0, nextSpawn: 1.2, busy: false, puris: [], chai: null, closing: false });
   $('title').classList.add('hidden');
   $('summary').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -1514,10 +1816,11 @@ function endDay() {
   state.phase = 'over';
   $('hud').classList.add('hidden');
   $('steps').classList.add('hidden');
+  $('chai-steps').classList.add('hidden');
   $('toss').classList.add('hidden');
   const total = state.happy + state.wrong + state.left;
   const ratio = total ? state.happy / total : 0;
-  const stars = state.happy === 0 ? 0 : ratio >= 0.85 && state.happy >= 8 ? 3 : ratio >= 0.6 && state.happy >= 4 ? 2 : 1;
+  const stars = state.happy === 0 ? 0 : ratio >= 0.85 && state.happy >= 7 ? 3 : ratio >= 0.6 && state.happy >= 4 ? 2 : 1;
   $('stars').innerHTML = [0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}">★</span>`).join('');
   $('s-coins').textContent = '₹' + state.coins;
   $('s-happy').textContent = state.happy;
@@ -1570,7 +1873,7 @@ function updateGame(dt) {
 
 $('play').addEventListener('click', startDay);
 $('again').addEventListener('click', startDay);
-$('toss').addEventListener('click', tossBowl);
+$('toss').addEventListener('click', tossAll);
 $('home').addEventListener('click', () => {
   clearCustomers();
   state.phase = 'title';
@@ -1638,8 +1941,10 @@ function frame() {
     o.rotation.z += (clamp(-vx * 0.05, -0.5, 0.5) - o.rotation.z) * 0.2;
     o.rotation.x += (clamp(vz * 0.05, -0.5, 0.5) - o.rotation.x) * 0.2;
     drag.prev.copy(o.position);
-  } else if (state.working && !state.busy) {
-    state.working.mesh.position.y = PURI_REST().y + Math.sin(t * 4) * 0.03;
+  }
+  if (!state.busy) {
+    // puris resting on their plates bob gently
+    for (const r of state.puris) if (drag.obj !== r.mesh) r.mesh.position.y = restOf(r).y + Math.sin(t * 4 + r.slot) * 0.03;
   }
 
   renderer.render(scene, camera);

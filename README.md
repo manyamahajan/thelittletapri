@@ -4,15 +4,22 @@ A cutesy 3D Indian street-food stall game. You run a gol gappa tapri: customers 
 
 ## How to play
 
-Everything is drag and drop (tapping works too):
+Customers walk up and order **gol gappas**, **chai**, or both. Everything is drag and drop (tapping works too).
 
-1. Drag a **puri** out of the glass box.
+**Gol gappas**
+
+1. Drag a **puri** out of the glass box. There are 3 plates, so you can have up to 3 on the go at once.
 2. Drop it on the **aloo + chana** tray to stuff it.
 3. Dunk it in the **Namkeen**, **Masala** or **Sweet** pani matka the customer asked for.
 4. Drop it into the silver **dona** (paper bowl).
-5. Once the dona matches the order, drag it onto the **customer** (or their speech bubble). They'll munch each gol gappa, throw hearts and pay up.
+5. Once the dona matches the order, drag it onto the **customer** (or their speech bubble). They'll munch each gol gappa.
 
-Correct orders earn ₹5 per gol gappa plus a tip for quick service. Customers who wait too long huff off. Made a mistake? Use **Toss bowl**. Each evening runs from 5 PM to 9 PM. Music and sound effects can be switched off separately from the top bar.
+**Chai**
+
+1. Drag a clay **kulhad** from the stack onto the **kettle**. It tips and pours.
+2. Drag the full kulhad to the customer who ordered chai. They'll hold it and take little sips.
+
+Each part of an order is ticked off in the customer's bubble as you deliver it. Gol gappas earn ₹5 each and chai ₹10, plus a tip for quick service once the whole order is done. Customers who wait too long huff off. Made a mess? **Toss all** clears the plates and the dona. Each evening runs from 5 PM to 9 PM, getting busier as it goes. Music and sound effects can be switched off separately from the top-left corner.
 
 ## Running it
 

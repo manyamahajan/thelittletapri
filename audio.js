@@ -131,6 +131,14 @@ export const sfx = {
   yay: S(() => [784, 988, 1175, 1568].forEach((f, i) => osc({ freq: f, type: 'triangle', dur: 0.18, vol: 0.09, delay: i * 0.07, rev: 0.35 }))),
   sparkle: S(() => { for (let i = 0; i < 6; i++) osc({ freq: rand(1900, 3600), dur: 0.1, vol: 0.035, delay: i * 0.045, rev: 0.5 }); }),
   tick: S(() => osc({ freq: 1800, dur: 0.03, vol: 0.04, rev: 0 })),
+  // chai being poured: a bubbly, rising glug
+  pour: S(() => {
+    nz({ dur: 0.9, vol: 0.28, freq: 700, to: 1600, q: 1.6, attack: 0.08 });
+    let d = 0.05;
+    for (let i = 0; i < 9; i++) { const f = 260 + i * 35 + rand(-20, 20); osc({ freq: f, to: f * 1.5, dur: 0.06, vol: 0.08, delay: d, rev: 0.25 }); d += rand(0.07, 0.1); }
+  }),
+  slurp: S(() => { nz({ dur: 0.22, vol: 0.12, freq: 900, to: 2600, q: 4, attack: 0.04 }); osc({ freq: 500, to: 900, type: 'triangle', dur: 0.12, vol: 0.04, delay: 0.18 }); }),
+  clay: S(() => { osc({ freq: 520, to: 380, type: 'triangle', dur: 0.08, vol: 0.16, rev: 0.1 }); nz({ dur: 0.03, vol: 0.12, freq: 1800, q: 2 }); }),
 };
 
 /* ---------------- background music ---------------- */
