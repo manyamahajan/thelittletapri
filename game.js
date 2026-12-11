@@ -418,6 +418,7 @@ function buildCart() {
   buildPuriBox();
   buildAlooTray();
   buildPots();
+  buildTools();
   buildBowlArea();
 
   // three work plates along the front, so several gol gappas can be on the go
@@ -439,7 +440,7 @@ function buildCart() {
   coinStack.position.set(-3.4, TOP, 1.45);
   scene.add(coinStack);
 }
-let coinStack, gullaRef, spoonRef;
+let coinStack, gullaRef;
 const bulbs = [];
 
 // the three plates where puris wait between steps
@@ -611,16 +612,59 @@ function buildAlooTray() {
   bits(chanaGeo, MAT.chana, 46);
   bits(new THREE.BoxGeometry(0.05, 0.02, 0.05), MAT.dhaniya, 30);
   bits(new THREE.BoxGeometry(0.05, 0.03, 0.05), M(0xc0395e), 16); // onion
-  // spoon
-  const spoon = new THREE.Group();
-  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), MAT.steelDark, { pos: [0.35, 0.2, 0], rot: [0, 0, 1.0], parent: spoon });
-  mesh(new THREE.SphereGeometry(0.13, 12, 8), MAT.steel, { pos: [0, 0, 0], scale: [1, 0.35, 0.8], parent: spoon });
-  spoon.position.set(0.2, 0.3, 0.2);
-  g.add(spoon);
-  spoonRef = spoon;
   g.position.set(-1.25, TOP, 0.05);
   scene.add(g);
   station('aloo', g, 1.05, new THREE.Vector3(-1.25, TOP + 0.55, 0.05));
+}
+
+/* ---------- ladles: a big spoon in the aloo tray, a ladle in every matka ---------- */
+const tools = {};
+const TOOL_SCALE = 1.35;
+function makeLadle(kind, type) {
+  const g = new THREE.Group();
+  const lip = kind === 'aloo' ? 0.15 : 0.13;
+  // the cup of the ladle (a half sphere, open at the top)
+  mesh(new THREE.SphereGeometry(lip, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xd5dee6, { roughness: 0.25, metalness: 0.55, side: THREE.DoubleSide }),
+    { scale: [1, kind === 'aloo' ? 0.55 : 0.85, kind === 'aloo' ? 0.8 : 1], parent: g });
+  mesh(new THREE.TorusGeometry(lip, 0.012, 6, 24), MAT.steelLight, { rot: [Math.PI / 2, 0, 0], scale: [1, kind === 'aloo' ? 0.8 : 1, 1], parent: g, cast: false });
+  // handle going up and back, with a red wooden grip
+  const dir = new THREE.Vector3(0.42, 0.85, -0.3).normalize();
+  const handle = new THREE.Group();
+  handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  handle.position.copy(dir.clone().multiplyScalar(lip * 0.9));
+  g.add(handle);
+  mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.6, 8), MAT.steelDark, { pos: [0, 0.3, 0], parent: handle });
+  mesh(rbox(0.07, 0.3, 0.07, 0.03), M(kind === 'aloo' ? 0xd2453c : 0xe8a33d), { pos: [0, 0.72, 0], parent: handle });
+  mesh(new THREE.SphereGeometry(0.045, 8, 6), MAT.yellow, { pos: [0, 0.89, 0], parent: handle });
+  // what's in the ladle
+  const content = new THREE.Group();
+  if (kind === 'aloo') {
+    mesh(new THREE.SphereGeometry(0.12, 12, 8), M(0xf2cd5c, { roughness: 0.9 }), { pos: [0, 0.0, 0], scale: [1, 0.55, 0.75], parent: content });
+    for (let i = 0; i < 6; i++) mesh(new THREE.SphereGeometry(0.035, 8, 6), MAT.chana, { pos: [rand(-0.08, 0.08), 0.05, rand(-0.05, 0.05)], parent: content });
+    for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.035, 0.015, 0.035), MAT.dhaniya, { pos: [rand(-0.08, 0.08), 0.07, rand(-0.05, 0.05)], parent: content, cast: false });
+  } else {
+    const wc = WATER[type].color;
+    mesh(new THREE.CircleGeometry(lip * 0.92, 20), M(wc, { roughness: 0.08, metalness: 0.15, emissive: wc, emissiveIntensity: 0.2 }), { pos: [0, -0.02, 0], rot: [-Math.PI / 2, 0, 0], parent: content, cast: false });
+  }
+  content.visible = false;
+  g.add(content);
+  g.scale.setScalar(TOOL_SCALE);
+  g.userData = { dragKind: 'tool', kind, type, content, home: new THREE.Vector3(), homeRot: new THREE.Euler() };
+  scene.add(g);
+  clickables.push(g);
+  return g;
+}
+function buildTools() {
+  const a = makeLadle('aloo');
+  a.userData.home.set(-0.82, TOP + 0.52, 0.32);
+  tools.aloo = a;
+  for (const t of TYPES) {
+    const l = makeLadle('pani', t);
+    const p = pots[t].position;
+    l.userData.home.set(p.x - 0.14, TOP + 0.83, p.z + 0.06);
+    tools[t] = l;
+  }
+  for (const l of Object.values(tools)) l.position.copy(l.userData.home);
 }
 
 const pots = {};
@@ -650,8 +694,6 @@ function buildPots() {
       const a = rand(0, Math.PI * 2), r = rand(0.05, 0.33);
       mesh(t === 'sweet' ? new THREE.SphereGeometry(0.04, 6, 6) : new THREE.BoxGeometry(0.07, 0.015, 0.05), M(bitCol), { pos: [Math.cos(a) * r, 0.01, Math.sin(a) * r], rot: [0, a, 0], parent: surf, cast: false });
     }
-    // ladle
-    mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.85, 8), MAT.steelDark, { pos: [0.28, 1.15, -0.12], rot: [0.3, 0, -0.55], parent: g });
     g.scale.setScalar(0.92);
     g.position.set(xs[i], TOP, -0.4);
     scene.add(g);
@@ -1014,8 +1056,8 @@ function hint(msg) {
 }
 function stepHint(rec) {
   if (!rec) return hint('Grab a puri from the box first!');
-  if (rec.stage === 'plain') return hint('Stuff it with aloo + chana first!');
-  if (rec.stage === 'stuffed') return hint('Dunk it in a pani matka!');
+  if (rec.stage === 'plain') return hint('Drag the spoon of aloo + chana onto it!');
+  if (rec.stage === 'stuffed') return hint('Drag a pani ladle onto it!');
   return hint('Pop it into the dona!');
 }
 const firstAt = (stage) => state.puris.find((r) => r.stage === stage);
@@ -1069,50 +1111,105 @@ async function pickPuri() {
   state.busy = false;
 }
 
-async function stuffPuri(rec) {
-  if (!rec || rec.stage !== 'plain') return stepHint(rec || firstAt('stuffed') || firstAt('filled'));
+const toolOf = (id) => (id === 'aloo' ? tools.aloo : tools[stations[id].type]);
+
+// lift a ladle out of its tray / matka with something in it
+function scoop(tool) {
+  const u = tool.userData;
+  u.content.visible = true;
+  u.content.scale.setScalar(1);
+  if (u.kind === 'aloo') {
+    sfx.squish();
+    stations.aloo.sq = 1;
+    burst(tool.position.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xf2cd5c, 5, 0.9, 0.7);
+  } else {
+    sfx.bloop();
+    stations['pot-' + u.type].sq = 1;
+    const p = pots[u.type].position;
+    ripple(new THREE.Vector3(p.x, TOP + 0.86, p.z), WATER[u.type].color);
+    burst(tool.position.clone().add(new THREE.Vector3(0, 0.1, 0)), WATER[u.type].color, 6, 1.0, 0.6);
+  }
+}
+
+async function returnTool(tool) {
+  const u = tool.userData;
+  tool.rotation.set(0, 0, 0);
+  await moveArc(tool, u.home, 0.3, 0.35);
+  u.content.visible = false;
+  u.content.scale.setScalar(1);
+  if (u.kind === 'pani') {
+    sfx.plop();
+    const p = pots[u.type].position;
+    ripple(new THREE.Vector3(p.x, TOP + 0.86, p.z), WATER[u.type].color);
+  } else sfx.land();
+}
+
+// tip the ladle over a puri on its plate
+async function ladleInto(tool, rec) {
+  const u = tool.userData;
+  const need = u.kind === 'aloo' ? 'plain' : 'stuffed';
+  if (!rec || rec.stage !== need) {
+    stepHint(rec || firstAt('plain') || firstAt('stuffed') || firstAt('filled'));
+    return returnTool(tool);
+  }
   state.busy = true;
+  u.content.visible = true;
+  tool.rotation.set(0, 0, 0);
+  const p = restOf(rec);
+  rec.mesh.position.copy(p);
   rec.mesh.rotation.set(0, 0, 0);
-  const tray = stations.aloo.group.position;
-  await moveArc(rec.mesh, new THREE.Vector3(tray.x, TOP + 0.85, tray.z), 0.3, 0.4);
-  await tween(0.14, (k) => (rec.mesh.position.y = TOP + 0.85 - k * 0.35));
-  sfx.squish();
-  stations.aloo.sq = 1;
-  rec.mesh.userData.fill.visible = true;
-  burst(rec.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xf2cd5c, 7, 1.3);
-  burst(rec.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xc7863d, 4, 1.3);
-  tween(0.5, (k) => (spoonRef.rotation.z = Math.sin(k * Math.PI * 4) * 0.4 * (1 - k)), linear);
+  await moveArc(tool, new THREE.Vector3(p.x + 0.24, p.y + 0.45, p.z), 0.22, 0.2);
+  await tween(0.18, (k) => (tool.rotation.z = 1.0 * easeInOut(k)));
+  const top = p.clone().add(new THREE.Vector3(0, 0.2, 0));
+  if (u.kind === 'aloo') {
+    sfx.squish();
+    tween(0.16, (k) => u.content.scale.setScalar(1 - k * 0.9));
+    rec.mesh.userData.fill.visible = true;
+    burst(top, 0xf2cd5c, 7, 1.2);
+    burst(top, 0xc7863d, 4, 1.2);
+    rec.stage = 'stuffed';
+  } else {
+    const col = WATER[u.type].color;
+    sfx.pour();
+    const water = rec.mesh.userData.water;
+    water.material.color.setHex(col);
+    water.material.emissive.setHex(col);
+    water.material.emissiveIntensity = 0.2;
+    water.visible = true;
+    // a little stream from the lip of the ladle
+    const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 1, 8), M(col, { roughness: 0.1, emissive: col, emissiveIntensity: 0.2 }));
+    scene.add(stream);
+    tool.updateMatrixWorld(true);
+    const lip = tool.localToWorld(new THREE.Vector3(-0.13, 0, 0));
+    await tween(0.4, (k) => {
+      water.scale.setScalar(0.2 + k * 0.8);
+      u.content.scale.set(1, 1, 1).multiplyScalar(1 - k * 0.7);
+      stream.position.lerpVectors(lip, top, 0.5);
+      stream.scale.set(1 + Math.sin(k * 40) * 0.12, lip.distanceTo(top), 1);
+      stream.quaternion.setFromUnitVectors(UPV, top.clone().sub(lip).normalize());
+    }, linear);
+    scene.remove(stream);
+    burst(top, col, 6, 0.7, 0.7);
+    rec.stage = 'filled';
+    rec.type = u.type;
+  }
   squash(rec.mesh, 0.3, 0.35, PURI_SCALE);
-  await tween(0.14, (k) => (rec.mesh.position.y = TOP + 0.5 + k * 0.35));
-  rec.stage = 'stuffed';
-  await settlePuri(rec);
+  sparkles(top.clone().add(new THREE.Vector3(0, 0.2, 0)), 2, 0.15);
+  await tween(0.15, (k) => (tool.rotation.z = 1.0 * (1 - k)));
+  await returnTool(tool);
   state.busy = false;
 }
 
+// tap fallbacks: use the ladle on the first puri that needs it
+async function stuffPuri(rec) {
+  if (!rec) return stepHint(firstAt('stuffed') || firstAt('filled'));
+  scoop(tools.aloo);
+  await ladleInto(tools.aloo, rec);
+}
 async function dipPuri(rec, type) {
-  if (!rec || rec.stage !== 'stuffed') return stepHint(rec || firstAt('plain') || firstAt('filled'));
-  state.busy = true;
-  rec.mesh.rotation.set(0, 0, 0);
-  const pot = pots[type];
-  const top = TOP + 0.95;
-  await moveArc(rec.mesh, new THREE.Vector3(pot.position.x, top + 0.55, pot.position.z), 0.32, 0.35);
-  await tween(0.2, (k) => (rec.mesh.position.y = top + 0.55 - k * 0.75));
-  sfx.bloop();
-  stations['pot-' + type].sq = 1;
-  ripple(new THREE.Vector3(pot.position.x, top - 0.06, pot.position.z), WATER[type].color);
-  burst(new THREE.Vector3(pot.position.x, top, pot.position.z), WATER[type].color, 14, 2.3);
-  const wm = rec.mesh.userData.water.material;
-  wm.color.setHex(WATER[type].color);
-  wm.emissive.setHex(WATER[type].color);
-  wm.emissiveIntensity = 0.2;
-  rec.mesh.userData.water.visible = true;
-  await wait(0.12);
-  await tween(0.2, (k) => (rec.mesh.position.y = top - 0.2 + k * 0.75));
-  burst(rec.mesh.position.clone(), WATER[type].color, 4, 0.6, 0.7);
-  rec.stage = 'filled';
-  rec.type = type;
-  await settlePuri(rec);
-  state.busy = false;
+  if (!rec) return stepHint(firstAt('plain') || firstAt('filled'));
+  scoop(tools[type]);
+  await ladleInto(tools[type], rec);
 }
 
 async function dropInBowl(rec) {
@@ -1436,6 +1533,7 @@ async function serveChai(c) {
 const ray = new THREE.Raycaster();
 const ptr = new THREE.Vector2();
 let hovered = null;
+let hoverPuri = null;
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(TOP + 1.3));
 const drag = { obj: null, kind: null, rec: null, sx: 0, sy: 0, moved: false, fresh: false, goal: new THREE.Vector3(), prev: new THREE.Vector3(), target: null, tap: null };
 
@@ -1460,7 +1558,24 @@ function findTarget(e, exclude = null) {
   return null;
 }
 
+// which puri is the ladle over?
+function puriUnder(e) {
+  const t = findTarget(e, drag.obj);
+  if (t?.userData.dragKind === 'puri') return t.userData.rec;
+  setRay(e);
+  const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(new THREE.Plane(UPV, -(TOP + 0.3)), hit)) return null;
+  let best = null, bd = 0.6;
+  for (const r of state.puris) {
+    const p = restOf(r);
+    const d = Math.hypot(hit.x - p.x, hit.z - p.z);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
+
 function dropTarget(e) {
+  if (drag.kind === 'tool') { const r = puriUnder(e); return r ? { rec: r } : null; }
   for (const el of document.elementsFromPoint(e.clientX, e.clientY)) if (el._customer) return { customer: el._customer };
   const t = findTarget(e, drag.obj);
   if (t?.userData.customer) return { customer: t.userData.customer };
@@ -1472,6 +1587,7 @@ function dropTarget(e) {
   for (const [id, st] of Object.entries(stations)) {
     if (!st.ring || id === 'puris' || id === 'kulhads') continue;
     if ((drag.kind === 'chai') !== (id === 'kettle')) continue;
+    if (drag.kind === 'puri' && id !== 'bowl') continue;
     const d = Math.hypot(drag.obj.position.x - st.group.position.x, drag.obj.position.z - st.group.position.z);
     if (d < bd) { bd = d; best = { station: id }; }
   }
@@ -1485,10 +1601,9 @@ function validDrop(t) {
     if (state.chai?.stage === 'empty') return t.station === 'kettle';
     return !!t.customer && canTakeChai(t.customer);
   }
+  if (drag.kind === 'tool') return !!t.rec && t.rec.stage === (drag.obj.userData.kind === 'aloo' ? 'plain' : 'stuffed');
   const rec = drag.rec;
   if (!rec || !t.station) return false;
-  if (t.station === 'aloo') return rec.stage === 'plain';
-  if (t.station.startsWith('pot-')) return rec.stage === 'stuffed';
   if (t.station === 'bowl') return rec.stage === 'filled' && bowl.userData.items.length < BOWL_SLOTS.length;
   return false;
 }
@@ -1503,6 +1618,12 @@ function updateDragGoal(e) {
     if (drag.kind === 'chai') hit.y -= 0.45;
     drag.goal.copy(hit);
   }
+  // ladles ride lower, just above the plates, so they stay under the finger
+  if (drag.kind === 'tool' && ray.ray.intersectPlane(new THREE.Plane(UPV, -(TOP + 0.8)), hit)) {
+    hit.x = clamp(hit.x, -4.8, 4.8);
+    hit.z = clamp(hit.z, -2.3, 2.2);
+    drag.goal.copy(hit);
+  }
 }
 
 function startDrag(e, obj, kind) {
@@ -1513,7 +1634,7 @@ function startDrag(e, obj, kind) {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   updateDragGoal(e);
   drag.prev.copy(obj.position);
-  if (!drag.fresh) sfx.pickup();
+  if (!drag.fresh && kind !== 'tool') sfx.pickup();
   canvas.style.cursor = 'grabbing';
 }
 
@@ -1521,6 +1642,7 @@ function endDrag(e) {
   try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
   drag.obj = null;
   hovered = null;
+  hoverPuri = null;
   canvas.style.cursor = 'default';
   for (const c of state.customers) c.bubble?.classList.remove('target');
 }
@@ -1542,6 +1664,11 @@ canvas.addEventListener('pointerdown', (e) => {
   const id = t.userData.station;
   const kind = t.userData.dragKind;
   if (kind === 'puri') return startDrag(e, t, 'puri');
+  if (kind === 'tool' || id === 'aloo' || id?.startsWith('pot-')) {
+    const tool = kind === 'tool' ? t : toolOf(id);
+    scoop(tool);
+    return startDrag(e, tool, 'tool');
+  }
   if (kind === 'chai' || (id === 'kulhads' && state.chai)) return startDrag(e, state.chai.mesh, 'chai');
   if (id === 'kulhads') { drag.fresh = true; return startDrag(e, spawnChai(), 'chai'); }
   if (id === 'puris') {
@@ -1561,6 +1688,7 @@ canvas.addEventListener('pointermove', (e) => {
     drag.target = t;
     const ok = validDrop(t);
     hovered = ok && t.station ? stations[t.station].group : null;
+    hoverPuri = ok && t.rec ? t.rec : null;
     for (const c of state.customers) c.bubble?.classList.toggle('target', ok && t.customer === c);
     return;
   }
@@ -1568,23 +1696,31 @@ canvas.addEventListener('pointermove', (e) => {
   const t = findTarget(e);
   hovered = t?.userData.station ? t : null;
   const id = t?.userData.station;
-  const grabbable = t && (t.userData.dragKind || id === 'puris' || id === 'kulhads' || (id === 'bowl' && bowl.userData.items.length));
+  const grabbable = t && (t.userData.dragKind || id === 'puris' || id === 'aloo' || id?.startsWith('pot-') || id === 'kulhads' || (id === 'bowl' && bowl.userData.items.length));
   canvas.style.cursor = grabbable ? 'grab' : t ? 'pointer' : 'default';
 });
 
 function onUp(e) {
   if (drag.obj) {
-    const { kind, moved, rec } = drag;
+    const { kind, moved, rec, obj } = drag;
     const t = moved ? dropTarget(e) : null;
     const ok = validDrop(t);
     endDrag(e);
-    if (kind === 'puri') {
-      if (ok) {
-        if (t.station === 'aloo') stuffPuri(rec);
-        else if (t.station.startsWith('pot-')) dipPuri(rec, stations[t.station].type);
-        else dropInBowl(rec);
-      } else {
+    if (kind === 'tool') {
+      const need = obj.userData.kind === 'aloo' ? 'plain' : 'stuffed';
+      if (ok) ladleInto(obj, t.rec);
+      else if (!moved && firstAt(need)) ladleInto(obj, firstAt(need)); // a tap: serve the next puri
+      else {
+        if (moved && t?.rec) stepHint(t.rec);
+        else if (!firstAt(need)) stepHint(firstAt('plain') || firstAt('stuffed') || firstAt('filled'));
+        else hint(obj.userData.kind === 'aloo' ? 'Drop the aloo + chana onto a puri!' : 'Pour the pani onto a stuffed puri!');
+        returnTool(obj);
+      }
+    } else if (kind === 'puri') {
+      if (ok) dropInBowl(rec);
+      else {
         if (moved && t) stepHint(rec);
+        else if (moved && rec.stage !== 'filled') stepHint(rec);
         returnPuri(rec);
       }
     } else if (kind === 'chai') {
@@ -1620,9 +1756,10 @@ function onUp(e) {
 canvas.addEventListener('pointerup', onUp);
 canvas.addEventListener('pointercancel', (e) => {
   if (!drag.obj) return;
-  const { kind, rec } = drag;
+  const { kind, rec, obj } = drag;
   endDrag(e);
   if (kind === 'puri') returnPuri(rec);
+  else if (kind === 'tool') returnTool(obj);
   else if (kind === 'chai') returnChai();
   else returnBowl();
 });
@@ -1678,7 +1815,7 @@ function updateGuides(t, dt) {
   if (hasBowl) steps.add(4);
   if (!state.puris.length && freePlate() >= 0 && (wantGG || !wantChai)) steps.add(0);
   const active = new Set();
-  if (!(drag.obj && drag.kind !== 'puri')) {
+  if (!(drag.obj && drag.kind !== 'puri' && drag.kind !== 'tool')) {
     if (steps.has(0)) active.add('puris');
     if (steps.has(1)) active.add('aloo');
     if (steps.has(2)) TYPES.forEach((ty) => active.add('pot-' + ty));
@@ -1944,7 +2081,14 @@ function frame() {
   }
   if (!state.busy) {
     // puris resting on their plates bob gently
-    for (const r of state.puris) if (drag.obj !== r.mesh) r.mesh.position.y = restOf(r).y + Math.sin(t * 4 + r.slot) * 0.03;
+    for (const r of state.puris) {
+      if (drag.obj === r.mesh) continue;
+      r.mesh.position.y = restOf(r).y + Math.sin(t * 4 + r.slot) * 0.03;
+      if (hoverPuri !== r && !(r.hv > 0.002)) continue;
+      r.hv = (r.hv || 0) + ((hoverPuri === r ? 1 : 0) - (r.hv || 0)) * 0.25;
+      const hs = 1 + r.hv * 0.18 + (hoverPuri === r ? Math.sin(t * 14) * 0.03 : 0);
+      r.mesh.scale.set(PURI_SCALE.x * hs, PURI_SCALE.y * hs, PURI_SCALE.z * hs);
+    }
   }
 
   renderer.render(scene, camera);
@@ -1957,5 +2101,5 @@ buildCart();
 resize();
 titleCrowd();
 showBest();
-window.__tapri = { state, stations, toScreen, THREE, camera, drag, get bowl() { return bowl; } };
+window.__tapri = { state, stations, tools, toScreen, THREE, camera, drag, get bowl() { return bowl; } };
 frame();

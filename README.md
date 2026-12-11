@@ -9,8 +9,8 @@ Customers walk up and order **gol gappas**, **chai**, or both. Everything is dra
 **Gol gappas**
 
 1. Drag a **puri** out of the glass box. There are 3 plates, so you can have up to 3 on the go at once.
-2. Drop it on the **aloo + chana** tray to stuff it.
-3. Dunk it in the **Namkeen**, **Masala** or **Sweet** pani matka the customer asked for.
+2. Grab the spoon in the **aloo + chana** tray and drop the filling onto the puri.
+3. Grab the ladle from the **Namkeen**, **Masala** or **Sweet** pani matka the customer asked for and pour it into the puri.
 4. Drop it into the silver **dona** (paper bowl).
 5. Once the dona matches the order, drag it onto the **customer** (or their speech bubble). They'll munch each gol gappa.
 
