@@ -1547,11 +1547,19 @@ function updateGame(dt) {
   if (state.time < DAY_LENGTH) {
     state.nextSpawn -= dt;
     if (state.nextSpawn <= 0) {
-      spawnCustomer();
       const late = state.time / DAY_LENGTH;
-      state.nextSpawn = rand(7, 11) - late * 3.5;
-      if (state.customers.filter((c) => c.state !== 'leave').length === 0) state.nextSpawn = 1;
+      // how many people may queue at once grows through the evening
+      const maxWaiting = late < 0.25 ? 1 : late < 0.65 ? 2 : 3;
+      const present = state.customers.filter((c) => c.state !== 'leave').length;
+      if (present < maxWaiting) {
+        spawnCustomer();
+        state.nextSpawn = rand(16, 22) - late * 5;
+      } else {
+        state.nextSpawn = rand(4, 7); // counter is full: give the player a breather
+      }
     }
+    // counter empty? don't leave the player waiting long
+    if (state.nextSpawn > 3 && !state.customers.some((c) => c.state !== 'leave')) state.nextSpawn = 3;
   } else if (!state.closing) {
     state.closing = true;
     hint('Closing time! Serve the last customers');
