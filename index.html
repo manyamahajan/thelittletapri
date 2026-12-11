@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>The Little Tapri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="labels"></div>
+
+  <!-- In-game HUD -->
+  <div id="hud" class="hidden">
+    <div class="pill coins"><span class="coin-ico">₹</span><b id="coins">0</b></div>
+    <div class="pill clock"><span class="clock-ico"></span><b id="clock">5:00 PM</b></div>
+    <div class="pill happy"><span>♥</span><b id="happy">0</b></div>
+    <button id="mute" class="pill round" title="Sound on/off">♪</button>
+  </div>
+
+  <div id="steps" class="hidden">
+    <div class="step" data-step="0"><i>1</i>Pick a puri</div>
+    <div class="step" data-step="1"><i>2</i>Aloo + chana</div>
+    <div class="step" data-step="2"><i>3</i>Dip in pani</div>
+    <div class="step" data-step="3"><i>4</i>Into the bowl</div>
+    <div class="step" data-step="4"><i>5</i>Serve!</div>
+  </div>
+
+  <button id="toss" class="hidden">Toss bowl</button>
+  <div id="hint"></div>
+  <div id="floaters"></div>
+
+  <!-- Title screen -->
+  <div id="title" class="screen">
+    <div class="title-card">
+      <div class="logo">
+        <span class="the">The</span>
+        <span class="little">Little</span>
+        <span class="tapri">Tapri</span>
+      </div>
+      <div class="tagline">गोलगप्पे &bull; fresh, crunchy &amp; full of pani!</div>
+      <button id="play" class="big-btn">Open the Tapri</button>
+      <div class="how">
+        <h3>How to serve</h3>
+        <ol>
+          <li><span class="dot puri"></span>Tap the <b>puri box</b> to pick a gol gappa</li>
+          <li><span class="dot aloo"></span>Tap the <b>aloo + chana</b> tray to stuff it</li>
+          <li><span class="dot pani"></span>Dip it in <b>namkeen</b>, <b>masala</b> or <b>sweet</b> pani</li>
+          <li><span class="dot bowl"></span>Drop it in the <b>paper bowl</b></li>
+          <li><span class="dot cust"></span>Tap the <b>customer</b> to hand over their order</li>
+        </ol>
+      </div>
+      <div class="best" id="best"></div>
+    </div>
+  </div>
+
+  <!-- End of day -->
+  <div id="summary" class="screen hidden">
+    <div class="title-card small">
+      <h2>Shutters down!</h2>
+      <div class="stars" id="stars"></div>
+      <div class="stats">
+        <div><span>Earned</span><b id="s-coins">₹0</b></div>
+        <div><span>Happy customers</span><b id="s-happy">0</b></div>
+        <div><span>Wrong orders</span><b id="s-wrong">0</b></div>
+        <div><span>Walked away</span><b id="s-left">0</b></div>
+      </div>
+      <button id="again" class="big-btn">Next evening</button>
+      <button id="home" class="link-btn">Back to title</button>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
