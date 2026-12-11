@@ -4,14 +4,17 @@ A cutesy 3D Indian street-food stall game. You run a gol gappa tapri: customers 
 
 ## How to play
 
-Customers walk up and order **gol gappas**, **chai**, or both. Everything is drag and drop (tapping works too).
+Customers walk up and order **gol gappas**, **dahi puri**, **sev puri**, **chai**, or a mix. Gol gappas are ₹5 each, sev puri ₹7, dahi puri ₹8 and chai ₹10. Everything is drag and drop (tapping works too).
 
-**Gol gappas**
+**Puris**
 
 1. Drag a **puri** out of the glass box. There are 3 plates, so you can have up to 3 on the go at once.
 2. Grab the spoon in the **aloo + chana** tray and drop the filling onto the puri.
-3. Grab the ladle from the **Namkeen**, **Masala** or **Sweet** pani matka the customer asked for and pour it into the puri.
-4. Drop it into the silver **dona** (paper bowl).
+3. Finish it the way the customer asked:
+   - **Gol gappa (pani puri):** pour in pani with the ladle from the **Namkeen**, **Masala** or **Sweet** matka.
+   - **Dahi puri:** ladle on **dahi** from the dahi bowl.
+   - **Sev puri:** sprinkle on **sev** from the sev bowl.
+4. Drop it into the silver **dona** (paper bowl). A dona holds up to 3, and every order fits in one.
 5. Once the dona matches the order, drag it onto the **customer** (or their speech bubble). They'll munch each gol gappa.
 
 **Chai**

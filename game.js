@@ -14,9 +14,17 @@ const WATER = {
   sweet:   { name: 'Sweet',   color: 0x9b3d4c, css: '#9b3d4c' },
 };
 const TYPES = Object.keys(WATER);
+// the rest of the menu: puris topped from a bowl instead of a matka
+const TOPPINGS = {
+  dahi: { name: 'Dahi Puri', color: 0xfbf3e4, css: '#fbf1dc' },
+  sev:  { name: 'Sev Puri',  color: 0xf0b43c, css: '#f0b43c' },
+};
+const TOPS = Object.keys(TOPPINGS);
+const ITEMS = [...TYPES, ...TOPS];
+const MENU = { ...WATER, ...TOPPINGS };
+const PRICE = { namkeen: 5, masala: 5, sweet: 5, dahi: 8, sev: 7 };
 
 const DAY_LENGTH = 150;        // seconds of "evening rush"
-const PRICE_PER_PURI = 5;      // ₹ per gol gappa
 const SLOTS = [-2.9, 0.05, 2.9];
 const CUSTOMER_Z = -2.75;
 
@@ -418,6 +426,7 @@ function buildCart() {
   buildPuriBox();
   buildAlooTray();
   buildPots();
+  buildToppings();
   buildTools();
   buildBowlArea();
 
@@ -514,6 +523,8 @@ function buildChai() {
   potLabels.push({ el: lab, kind: 'chai', pos: KETTLE_POS.clone().add(new THREE.Vector3(0, 0.95, 0)) });
 }
 
+const SEV_GEO = new THREE.CylinderGeometry(0.011, 0.011, 0.11, 4);
+MAT.sev = M(0xf2b53e, { roughness: 0.8 });
 function makePuriMesh(full = false) {
   const g = new THREE.Group();
   const geo = full
@@ -540,7 +551,26 @@ function makePuriMesh(full = false) {
     water.position.y = 0.185;
     water.visible = false;
     g.add(water);
-    g.userData = { fill, water };
+    // dahi puri: a dollop of dahi with chutney and a pinch of sev
+    const dahi = new THREE.Group();
+    mesh(new THREE.SphereGeometry(0.17, 16, 10), M(0xfdf8ee, { roughness: 0.55 }), { pos: [0, 0.2, 0], scale: [1, 0.5, 1], parent: dahi, cast: false });
+    for (let i = 0; i < 3; i++) mesh(new THREE.TorusGeometry(0.06 + i * 0.03, 0.012, 5, 16, Math.PI * 1.2), M(0x8a3a2a), { pos: [0, 0.27 - i * 0.012, 0], rot: [-Math.PI / 2, 0, i * 2], parent: dahi, cast: false });
+    for (let i = 0; i < 5; i++) mesh(SEV_GEO, MAT.sev, { pos: [rand(-0.08, 0.08), 0.28, rand(-0.08, 0.08)], rot: [rand(0, 3), rand(0, 3), rand(0, 3)], parent: dahi, cast: false });
+    mesh(new THREE.BoxGeometry(0.04, 0.015, 0.04), MAT.dhaniya, { pos: [0.03, 0.29, -0.04], parent: dahi, cast: false });
+    dahi.visible = false;
+    g.add(dahi);
+    // sev puri: a heap of crunchy sev with green and red chutney dots
+    const sev = new THREE.Group();
+    for (let i = 0; i < 16; i++) {
+      const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 0.13;
+      mesh(SEV_GEO, MAT.sev, { pos: [Math.cos(a) * r, 0.2 + (0.13 - r) * 0.6 + rand(0, 0.03), Math.sin(a) * r], rot: [rand(0, 3), rand(0, 3), rand(0, 3)], parent: sev, cast: false });
+    }
+    mesh(new THREE.SphereGeometry(0.03, 6, 5), M(0x3f9a4c), { pos: [0.06, 0.26, 0.05], parent: sev, cast: false });
+    mesh(new THREE.SphereGeometry(0.03, 6, 5), M(0x8a3a2a), { pos: [-0.06, 0.26, -0.02], parent: sev, cast: false });
+    mesh(new THREE.BoxGeometry(0.04, 0.015, 0.04), M(0xc0395e), { pos: [0, 0.29, 0.07], parent: sev, cast: false });
+    sev.visible = false;
+    g.add(sev);
+    g.userData = { fill, water, dahi, sev };
   }
   g.scale.set(1.15, 1.0, 1.15);
   return g;
@@ -622,11 +652,12 @@ const tools = {};
 const TOOL_SCALE = 1.35;
 function makeLadle(kind, type) {
   const g = new THREE.Group();
-  const lip = kind === 'aloo' ? 0.15 : 0.13;
+  const flat = kind === 'aloo' || kind === 'sev';
+  const lip = flat ? 0.15 : 0.13;
   // the cup of the ladle (a half sphere, open at the top)
   mesh(new THREE.SphereGeometry(lip, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xd5dee6, { roughness: 0.25, metalness: 0.55, side: THREE.DoubleSide }),
-    { scale: [1, kind === 'aloo' ? 0.55 : 0.85, kind === 'aloo' ? 0.8 : 1], parent: g });
-  mesh(new THREE.TorusGeometry(lip, 0.012, 6, 24), MAT.steelLight, { rot: [Math.PI / 2, 0, 0], scale: [1, kind === 'aloo' ? 0.8 : 1, 1], parent: g, cast: false });
+    { scale: [1, flat ? 0.55 : 0.85, flat ? 0.8 : 1], parent: g });
+  mesh(new THREE.TorusGeometry(lip, 0.012, 6, 24), MAT.steelLight, { rot: [Math.PI / 2, 0, 0], scale: [1, flat ? 0.8 : 1, 1], parent: g, cast: false });
   // handle going up and back, with a red wooden grip
   const dir = new THREE.Vector3(0.42, 0.85, -0.3).normalize();
   const handle = new THREE.Group();
@@ -634,7 +665,7 @@ function makeLadle(kind, type) {
   handle.position.copy(dir.clone().multiplyScalar(lip * 0.9));
   g.add(handle);
   mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.6, 8), MAT.steelDark, { pos: [0, 0.3, 0], parent: handle });
-  mesh(rbox(0.07, 0.3, 0.07, 0.03), M(kind === 'aloo' ? 0xd2453c : 0xe8a33d), { pos: [0, 0.72, 0], parent: handle });
+  mesh(rbox(0.07, 0.3, 0.07, 0.03), M({ aloo: 0xd2453c, pani: 0xe8a33d, dahi: 0x5aa9e6, sev: 0x5fae3e }[kind]), { pos: [0, 0.72, 0], parent: handle });
   mesh(new THREE.SphereGeometry(0.045, 8, 6), MAT.yellow, { pos: [0, 0.89, 0], parent: handle });
   // what's in the ladle
   const content = new THREE.Group();
@@ -642,6 +673,10 @@ function makeLadle(kind, type) {
     mesh(new THREE.SphereGeometry(0.12, 12, 8), M(0xf2cd5c, { roughness: 0.9 }), { pos: [0, 0.0, 0], scale: [1, 0.55, 0.75], parent: content });
     for (let i = 0; i < 6; i++) mesh(new THREE.SphereGeometry(0.035, 8, 6), MAT.chana, { pos: [rand(-0.08, 0.08), 0.05, rand(-0.05, 0.05)], parent: content });
     for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.035, 0.015, 0.035), MAT.dhaniya, { pos: [rand(-0.08, 0.08), 0.07, rand(-0.05, 0.05)], parent: content, cast: false });
+  } else if (kind === 'sev') {
+    for (let i = 0; i < 14; i++) mesh(SEV_GEO, MAT.sev, { pos: [rand(-0.09, 0.09), rand(0, 0.05), rand(-0.06, 0.06)], rot: [rand(0, 3), rand(0, 3), rand(0, 3)], scale: [1.3, 1.3, 1.3], parent: content, cast: false });
+  } else if (kind === 'dahi') {
+    mesh(new THREE.SphereGeometry(lip * 0.9, 14, 8), M(0xfdf8ee, { roughness: 0.55 }), { pos: [0, -0.01, 0], scale: [1, 0.35, 1], parent: content, cast: false });
   } else {
     const wc = WATER[type].color;
     mesh(new THREE.CircleGeometry(lip * 0.92, 20), M(wc, { roughness: 0.08, metalness: 0.15, emissive: wc, emissiveIntensity: 0.2 }), { pos: [0, -0.02, 0], rot: [-Math.PI / 2, 0, 0], parent: content, cast: false });
@@ -649,7 +684,8 @@ function makeLadle(kind, type) {
   content.visible = false;
   g.add(content);
   g.scale.setScalar(TOOL_SCALE);
-  g.userData = { dragKind: 'tool', kind, type, content, home: new THREE.Vector3(), homeRot: new THREE.Euler() };
+  const st = kind === 'aloo' ? 'aloo' : kind === 'pani' ? 'pot-' + type : type;
+  g.userData = { dragKind: 'tool', kind, type, station: st, content, home: new THREE.Vector3() };
   scene.add(g);
   clickables.push(g);
   return g;
@@ -664,7 +700,51 @@ function buildTools() {
     l.userData.home.set(p.x - 0.14, TOP + 0.83, p.z + 0.06);
     tools[t] = l;
   }
+  for (const t of TOPS) {
+    const l = makeLadle(t, t);
+    const p = topBowls[t].position;
+    l.userData.home.set(p.x - 0.1, TOP + 0.36, p.z + 0.02);
+    tools[t] = l;
+  }
   for (const l of Object.values(tools)) l.position.copy(l.userData.home);
+}
+
+/* ---------- dahi + sev bowls, between the plates and the matkas ---------- */
+const topBowls = {};
+const TOP_POS = { dahi: new THREE.Vector3(0.8, TOP, 0.45), sev: new THREE.Vector3(2.2, TOP, 0.45) };
+function buildToppings() {
+  const prof = [[0.001, 0], [0.22, 0], [0.3, 0.04], [0.4, 0.2], [0.44, 0.3], [0.46, 0.31], [0.42, 0.3]];
+  const geo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+  for (const t of TOPS) {
+    const g = new THREE.Group();
+    mesh(geo, M(0xd5dee6, { roughness: 0.25, metalness: 0.55, side: THREE.DoubleSide }), { parent: g });
+    if (t === 'dahi') {
+      mesh(new THREE.CircleGeometry(0.41, 32), M(0xfdf8ee, { roughness: 0.5 }), { pos: [0, 0.26, 0], rot: [-Math.PI / 2, 0, 0], parent: g, cast: false });
+      mesh(new THREE.TorusGeometry(0.16, 0.014, 5, 24, Math.PI * 1.5), M(0xe9dcc4), { pos: [0.05, 0.265, 0], rot: [-Math.PI / 2, 0, 0], parent: g, cast: false });
+      mesh(new THREE.BoxGeometry(0.05, 0.015, 0.05), MAT.dhaniya, { pos: [-0.15, 0.27, 0.1], parent: g, cast: false });
+      mesh(new THREE.SphereGeometry(0.03, 6, 5), M(0xc0395e), { pos: [0.18, 0.27, -0.12], parent: g, cast: false });
+    } else {
+      const inst = new THREE.InstancedMesh(SEV_GEO, MAT.sev, 140);
+      const m4 = new THREE.Matrix4();
+      for (let i = 0; i < 140; i++) {
+        const a = rand(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 0.38;
+        m4.compose(new THREE.Vector3(Math.cos(a) * r, 0.2 + (0.38 - r) * 0.35 + rand(0, 0.04), Math.sin(a) * r),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), rand(0, 3))), new THREE.Vector3(1.4, 1.4, 1.4));
+        inst.setMatrixAt(i, m4);
+      }
+      g.add(inst);
+    }
+    g.position.copy(TOP_POS[t]);
+    scene.add(g);
+    station(t, g, 0.52, TOP_POS[t].clone().add(new THREE.Vector3(0, 0.45, 0)));
+    stations[t].type = t;
+    topBowls[t] = g;
+    const lab = document.createElement('div');
+    lab.className = 'pot-label ' + t;
+    lab.textContent = t === 'dahi' ? 'Dahi' : 'Sev';
+    labelsEl.appendChild(lab);
+    potLabels.push({ el: lab, kind: 'pani', pos: TOP_POS[t].clone().add(new THREE.Vector3(0, 0.6, 0.3)) });
+  }
 }
 
 const pots = {};
@@ -711,7 +791,7 @@ function buildPots() {
 const labelsEl = document.getElementById('labels');
 const potLabels = [];
 
-const BOWL_POS = new THREE.Vector3(2.35, TOP, 1.15);
+const BOWL_POS = new THREE.Vector3(3.2, TOP, 1.22);
 let bowl = null;
 // silver-foil paper dona: pleated sides, shiny foil inside, grey paper outside
 function donaGeometry() {
@@ -759,7 +839,7 @@ function buildBowlArea() {
     g.fillStyle = '#b9ad98';
     for (let y = 6; y < 60; y += 6) g.fillRect(6, y, 22 + Math.random() * 30, 2);
   });
-  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.6, 0.015, 0.6), new THREE.MeshStandardMaterial({ map: paperTex }), { pos: [3.75, TOP + 0.01 + i * 0.018, 1.45], rot: [0, i * 0.3, 0] });
+  for (let i = 0; i < 4; i++) mesh(new THREE.BoxGeometry(0.6, 0.015, 0.6), new THREE.MeshStandardMaterial({ map: paperTex }), { pos: [4.3, TOP + 0.01 + i * 0.018, 1.55], rot: [0, i * 0.3, 0], scale: [0.75, 1, 0.75] });
   newBowl(false);
   const hit = new THREE.Group();
   hit.position.copy(BOWL_POS);
@@ -790,10 +870,7 @@ function dropBowl(b) {
   if (i >= 0) clickables.splice(i, 1);
 }
 
-const BOWL_SLOTS = [
-  [0.17, 0.2, 0.17], [-0.17, 0.2, 0.17], [-0.17, 0.2, -0.17], [0.17, 0.2, -0.17],
-  [0, 0.4, 0.02], [0.1, 0.43, -0.12],
-];
+const BOWL_SLOTS = [[0.19, 0.2, 0.12], [-0.19, 0.2, 0.12], [0, 0.2, -0.2]];
 
 /* =========================================================
    CUSTOMERS
@@ -819,7 +896,8 @@ const state = {
   chai: null,  // the kulhad being made: {mesh, stage: 'empty'|'full'}
 };
 
-const ggCount = (order) => TYPES.reduce((a, t) => a + (order[t] || 0), 0);
+const ggCount = (order) => ITEMS.reduce((a, t) => a + (order[t] || 0), 0);
+const orderPrice = (order) => ITEMS.reduce((a, t) => a + (order[t] || 0) * PRICE[t], 0);
 
 function makeOrder() {
   const late = state.time / DAY_LENGTH;
@@ -829,10 +907,12 @@ function makeOrder() {
   const order = {};
   if (chaiOnly || both) order.chai = 1;
   if (!chaiOnly) {
-    const max = late > 0.55 ? 5 : late > 0.2 ? 4 : 3;
-    const n = randi(2, max);
-    const kinds = Math.random() < (late > 0.3 ? 0.65 : 0.4) ? 2 : 1;
-    const types = [...TYPES].sort(() => Math.random() - 0.5).slice(0, kinds);
+    // a dona holds 3, so orders are 1-3 puris
+    const n = randi(late > 0.3 ? 2 : 1, 3);
+    const kinds = Math.min(n, Math.random() < (late > 0.3 ? 0.65 : 0.4) ? (late > 0.6 && n === 3 && Math.random() < 0.4 ? 3 : 2) : 1);
+    // pani puri stays the favourite; dahi and sev puri turn up often too
+    const pool = [...TYPES, ...TYPES, ...TOPS, ...TOPS, ...TOPS].sort(() => Math.random() - 0.5);
+    const types = [...new Set(pool)].slice(0, kinds);
     types.forEach((t) => (order[t] = 1));
     for (let i = kinds; i < n; i++) order[pick(types)]++;
   }
@@ -887,8 +967,8 @@ function setMood(c, mood) {
 function makeBubble(c) {
   const el = document.createElement('div');
   el.className = 'bubble';
-  let items = TYPES.filter((t) => c.order[t])
-    .map((t) => `<div class="chip" data-part="gg"><span class="drop" style="background:${WATER[t].css}"></span>${WATER[t].name}<span class="n">×${c.order[t]}</span></div>`)
+  let items = ITEMS.filter((t) => c.order[t])
+    .map((t) => `<div class="chip" data-part="gg"><span class="drop${TOPPINGS[t] ? ' ' + t : ''}" style="background:${MENU[t].css}"></span>${MENU[t].name}<span class="n">×${c.order[t]}</span></div>`)
     .join('');
   if (c.needChai) items += `<div class="chip" data-part="chai"><span class="drop cup"></span>Chai<span class="n">×1</span></div>`;
   const say = c.needGG ? pick(SAYINGS) : pick(CHAI_SAYINGS);
@@ -1057,7 +1137,7 @@ function hint(msg) {
 function stepHint(rec) {
   if (!rec) return hint('Grab a puri from the box first!');
   if (rec.stage === 'plain') return hint('Drag the spoon of aloo + chana onto it!');
-  if (rec.stage === 'stuffed') return hint('Drag a pani ladle onto it!');
+  if (rec.stage === 'stuffed') return hint('Add pani, dahi or sev with a ladle!');
   return hint('Pop it into the dona!');
 }
 const firstAt = (stage) => state.puris.find((r) => r.stage === stage);
@@ -1111,44 +1191,53 @@ async function pickPuri() {
   state.busy = false;
 }
 
-const toolOf = (id) => (id === 'aloo' ? tools.aloo : tools[stations[id].type]);
+const toolOf = (id) => Object.values(tools).find((t) => t.userData.station === id);
+const NEED = { aloo: 'plain' };
+const needOf = (tool) => NEED[tool.userData.kind] || 'stuffed';
+// where the ladle dips: aloo tray, pani matka or dahi/sev bowl
+function dipSpot(u) {
+  if (u.kind === 'pani') { const p = pots[u.type].position; return new THREE.Vector3(p.x, TOP + 0.86, p.z); }
+  if (u.kind === 'aloo') return null;
+  const p = topBowls[u.type].position;
+  return new THREE.Vector3(p.x, TOP + 0.27, p.z);
+}
 
-// lift a ladle out of its tray / matka with something in it
+// lift a ladle out of its tray / matka / bowl with something in it
 function scoop(tool) {
   const u = tool.userData;
   u.content.visible = true;
   u.content.scale.setScalar(1);
+  stations[u.station].sq = 1;
+  const at = tool.position.clone().add(new THREE.Vector3(0, 0.1, 0));
   if (u.kind === 'aloo') {
     sfx.squish();
-    stations.aloo.sq = 1;
-    burst(tool.position.clone().add(new THREE.Vector3(0, 0.1, 0)), 0xf2cd5c, 5, 0.9, 0.7);
+    burst(at, 0xf2cd5c, 5, 0.9, 0.7);
+  } else if (u.kind === 'sev') {
+    sfx.crunch();
+    burst(at, 0xf2b53e, 6, 0.9, 0.6);
   } else {
     sfx.bloop();
-    stations['pot-' + u.type].sq = 1;
-    const p = pots[u.type].position;
-    ripple(new THREE.Vector3(p.x, TOP + 0.86, p.z), WATER[u.type].color);
-    burst(tool.position.clone().add(new THREE.Vector3(0, 0.1, 0)), WATER[u.type].color, 6, 1.0, 0.6);
+    ripple(dipSpot(u), MENU[u.type].color);
+    burst(at, MENU[u.type].color, 6, 1.0, 0.6);
   }
 }
 
 async function returnTool(tool) {
   const u = tool.userData;
   tool.rotation.set(0, 0, 0);
-  await moveArc(tool, u.home, 0.3, 0.35);
+  await moveArc(tool, u.home, 0.2, 0.3);
   u.content.visible = false;
   u.content.scale.setScalar(1);
-  if (u.kind === 'pani') {
+  if (u.kind === 'pani' || u.kind === 'dahi') {
     sfx.plop();
-    const p = pots[u.type].position;
-    ripple(new THREE.Vector3(p.x, TOP + 0.86, p.z), WATER[u.type].color);
+    ripple(dipSpot(u), MENU[u.type].color);
   } else sfx.land();
 }
 
 // tip the ladle over a puri on its plate
 async function ladleInto(tool, rec) {
   const u = tool.userData;
-  const need = u.kind === 'aloo' ? 'plain' : 'stuffed';
-  if (!rec || rec.stage !== need) {
+  if (!rec || rec.stage !== needOf(tool)) {
     stepHint(rec || firstAt('plain') || firstAt('stuffed') || firstAt('filled'));
     return returnTool(tool);
   }
@@ -1158,31 +1247,44 @@ async function ladleInto(tool, rec) {
   const p = restOf(rec);
   rec.mesh.position.copy(p);
   rec.mesh.rotation.set(0, 0, 0);
-  await moveArc(tool, new THREE.Vector3(p.x + 0.24, p.y + 0.45, p.z), 0.22, 0.2);
-  await tween(0.18, (k) => (tool.rotation.z = 1.0 * easeInOut(k)));
+  await moveArc(tool, new THREE.Vector3(p.x + 0.24, p.y + 0.45, p.z), 0.14, 0.15);
+  await tween(0.1, (k) => (tool.rotation.z = 1.0 * easeInOut(k)));
   const top = p.clone().add(new THREE.Vector3(0, 0.2, 0));
+  const ud = rec.mesh.userData;
   if (u.kind === 'aloo') {
     sfx.squish();
-    tween(0.16, (k) => u.content.scale.setScalar(1 - k * 0.9));
-    rec.mesh.userData.fill.visible = true;
+    tween(0.12, (k) => u.content.scale.setScalar(1 - k * 0.9));
+    ud.fill.visible = true;
     burst(top, 0xf2cd5c, 7, 1.2);
     burst(top, 0xc7863d, 4, 1.2);
     rec.stage = 'stuffed';
+  } else if (u.kind === 'sev') {
+    // a shower of sev
+    sfx.crunch();
+    ud.sev.visible = true;
+    for (let i = 0; i < 3; i++) setTimeout(() => burst(top.clone().add(new THREE.Vector3(0, 0.25, 0)), 0xf2b53e, 4, 0.5, 0.6), i * 60);
+    await tween(0.2, (k) => { ud.sev.scale.setScalar(0.2 + easeOutBack(k) * 0.8); u.content.scale.setScalar(1 - k * 0.85); });
+    rec.stage = 'filled';
+    rec.type = u.type;
   } else {
-    const col = WATER[u.type].color;
-    sfx.pour();
-    const water = rec.mesh.userData.water;
-    water.material.color.setHex(col);
-    water.material.emissive.setHex(col);
-    water.material.emissiveIntensity = 0.2;
-    water.visible = true;
+    const col = MENU[u.type].color;
+    const dahi = u.kind === 'dahi';
+    sfx.drizzle();
+    const into = dahi ? ud.dahi : ud.water;
+    if (!dahi) {
+      into.material.color.setHex(col);
+      into.material.emissive.setHex(col);
+      into.material.emissiveIntensity = 0.2;
+    }
+    into.visible = true;
     // a little stream from the lip of the ladle
-    const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 1, 8), M(col, { roughness: 0.1, emissive: col, emissiveIntensity: 0.2 }));
+    const w = dahi ? 1.6 : 1;
+    const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * w, 0.022 * w, 1, 8), M(col, { roughness: dahi ? 0.5 : 0.1, emissive: col, emissiveIntensity: dahi ? 0.05 : 0.2 }));
     scene.add(stream);
     tool.updateMatrixWorld(true);
     const lip = tool.localToWorld(new THREE.Vector3(-0.13, 0, 0));
-    await tween(0.4, (k) => {
-      water.scale.setScalar(0.2 + k * 0.8);
+    await tween(0.22, (k) => {
+      into.scale.setScalar(0.2 + k * 0.8);
       u.content.scale.set(1, 1, 1).multiplyScalar(1 - k * 0.7);
       stream.position.lerpVectors(lip, top, 0.5);
       stream.scale.set(1 + Math.sin(k * 40) * 0.12, lip.distanceTo(top), 1);
@@ -1193,9 +1295,9 @@ async function ladleInto(tool, rec) {
     rec.stage = 'filled';
     rec.type = u.type;
   }
-  squash(rec.mesh, 0.3, 0.35, PURI_SCALE);
+  squash(rec.mesh, 0.3, 0.3, PURI_SCALE);
   sparkles(top.clone().add(new THREE.Vector3(0, 0.2, 0)), 2, 0.15);
-  await tween(0.15, (k) => (tool.rotation.z = 1.0 * (1 - k)));
+  await tween(0.08, (k) => (tool.rotation.z = 1.0 * (1 - k)));
   await returnTool(tool);
   state.busy = false;
 }
@@ -1239,7 +1341,7 @@ async function dropInBowl(rec) {
 function bowlMatches(order) {
   const count = {};
   bowl.userData.items.forEach((t) => (count[t] = (count[t] || 0) + 1));
-  return TYPES.every((t) => (count[t] || 0) === (order[t] || 0));
+  return ITEMS.every((t) => (count[t] || 0) === (order[t] || 0));
 }
 
 async function returnBowl() {
@@ -1317,7 +1419,7 @@ async function eatGolgappas(c, b) {
   c.eating = false;
   c.gotGG = true;
   markDone(c, 'gg');
-  pay(c, c.gg * PRICE_PER_PURI);
+  pay(c, orderPrice(c.order));
   partServed(c);
 }
 
@@ -1474,7 +1576,7 @@ async function pourChai() {
   cup.rotation.set(0, 0, 0);
   await moveArc(cup, CHAI_SPOT, 0.3, 0.4);
   // lift and tip the kettle
-  await tween(0.35, (k) => { kettle.position.y = KETTLE_POS.y + k * 0.3; kettle.rotation.x = k * 0.72; });
+  await tween(0.2, (k) => { kettle.position.y = KETTLE_POS.y + k * 0.3; kettle.rotation.x = k * 0.72; });
   sfx.pour();
   const fill = cup.userData.fill;
   fill.visible = true;
@@ -1482,7 +1584,7 @@ async function pourChai() {
   scene.add(stream);
   const tip = spoutTip.getWorldPosition(new THREE.Vector3());
   const end = new THREE.Vector3();
-  await tween(0.85, (k) => {
+  await tween(0.45, (k) => {
     fill.position.y = 0.03 + k * 0.24;
     fill.scale.setScalar(0.72 + k * 0.28);
     end.set(CHAI_SPOT.x, CHAI_SPOT.y + fill.position.y * KULHAD_SCALE.y, CHAI_SPOT.z);
@@ -1491,7 +1593,7 @@ async function pourChai() {
     stream.quaternion.setFromUnitVectors(UPV, end.clone().sub(tip).normalize());
   }, linear);
   scene.remove(stream);
-  await tween(0.3, (k) => { kettle.position.y = KETTLE_POS.y + (1 - k) * 0.3; kettle.rotation.x = (1 - k) * 0.72; });
+  await tween(0.18, (k) => { kettle.position.y = KETTLE_POS.y + (1 - k) * 0.3; kettle.rotation.x = (1 - k) * 0.72; });
   ch.stage = 'full';
   sparkles(CHAI_SPOT.clone().add(new THREE.Vector3(0, 0.5, 0)), 4, 0.25);
   await squash(cup, 0.2, 0.3, KULHAD_SCALE);
@@ -1601,7 +1703,7 @@ function validDrop(t) {
     if (state.chai?.stage === 'empty') return t.station === 'kettle';
     return !!t.customer && canTakeChai(t.customer);
   }
-  if (drag.kind === 'tool') return !!t.rec && t.rec.stage === (drag.obj.userData.kind === 'aloo' ? 'plain' : 'stuffed');
+  if (drag.kind === 'tool') return !!t.rec && t.rec.stage === needOf(drag.obj);
   const rec = drag.rec;
   if (!rec || !t.station) return false;
   if (t.station === 'bowl') return rec.stage === 'filled' && bowl.userData.items.length < BOWL_SLOTS.length;
@@ -1664,7 +1766,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const id = t.userData.station;
   const kind = t.userData.dragKind;
   if (kind === 'puri') return startDrag(e, t, 'puri');
-  if (kind === 'tool' || id === 'aloo' || id?.startsWith('pot-')) {
+  if (kind === 'tool' || (id && toolOf(id))) {
     const tool = kind === 'tool' ? t : toolOf(id);
     scoop(tool);
     return startDrag(e, tool, 'tool');
@@ -1696,7 +1798,7 @@ canvas.addEventListener('pointermove', (e) => {
   const t = findTarget(e);
   hovered = t?.userData.station ? t : null;
   const id = t?.userData.station;
-  const grabbable = t && (t.userData.dragKind || id === 'puris' || id === 'aloo' || id?.startsWith('pot-') || id === 'kulhads' || (id === 'bowl' && bowl.userData.items.length));
+  const grabbable = t && (t.userData.dragKind || id === 'puris' || (id && toolOf(id)) || id === 'kulhads' || (id === 'bowl' && bowl.userData.items.length));
   canvas.style.cursor = grabbable ? 'grab' : t ? 'pointer' : 'default';
 });
 
@@ -1707,13 +1809,13 @@ function onUp(e) {
     const ok = validDrop(t);
     endDrag(e);
     if (kind === 'tool') {
-      const need = obj.userData.kind === 'aloo' ? 'plain' : 'stuffed';
+      const need = needOf(obj);
       if (ok) ladleInto(obj, t.rec);
       else if (!moved && firstAt(need)) ladleInto(obj, firstAt(need)); // a tap: serve the next puri
       else {
         if (moved && t?.rec) stepHint(t.rec);
         else if (!firstAt(need)) stepHint(firstAt('plain') || firstAt('stuffed') || firstAt('filled'));
-        else hint(obj.userData.kind === 'aloo' ? 'Drop the aloo + chana onto a puri!' : 'Pour the pani onto a stuffed puri!');
+        else hint({ aloo: 'Drop the aloo + chana onto a puri!', pani: 'Pour the pani onto a stuffed puri!', dahi: 'Drop the dahi onto a stuffed puri!', sev: 'Sprinkle the sev onto a stuffed puri!' }[obj.userData.kind]);
         returnTool(obj);
       }
     } else if (kind === 'puri') {
@@ -1818,7 +1920,7 @@ function updateGuides(t, dt) {
   if (!(drag.obj && drag.kind !== 'puri' && drag.kind !== 'tool')) {
     if (steps.has(0)) active.add('puris');
     if (steps.has(1)) active.add('aloo');
-    if (steps.has(2)) TYPES.forEach((ty) => active.add('pot-' + ty));
+    if (steps.has(2)) { TYPES.forEach((ty) => active.add('pot-' + ty)); TOPS.forEach((ty) => active.add(ty)); }
     if (steps.has(3)) active.add('bowl');
   }
   // chai guide

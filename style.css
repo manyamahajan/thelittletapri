@@ -51,6 +51,8 @@ html, body {
 .pot-label.masala { background: #d0702a; }
 .pot-label.sweet { background: var(--sweet); }
 .pot-label.chai { background: #8a5a36; }
+.pot-label.dahi { background: #6fa8d6; }
+.pot-label.sev { background: #e0962a; }
 
 .bubble {
   position: absolute;
@@ -84,6 +86,8 @@ html, body {
   background: #fbf1e3;
 }
 .chip .drop { width: 18px; height: 18px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); flex: none; }
+.chip .drop.dahi { border-radius: 50%; background: radial-gradient(circle at 50% 40%, #fff 0 45%, #f3e6cc 46% 60%, #e0a85a 61%) !important; }
+.chip .drop.sev { border-radius: 50%; background: repeating-linear-gradient(35deg, #f2b53e 0 3px, #d98d22 3px 5px) !important; }
 .chip .drop.cup { border-radius: 3px 3px 9px 9px; background: linear-gradient(#c9894f 0 35%, #b85a32 35%); }
 .chip.done { opacity: .55; text-decoration: line-through; }
 .chip.done .n { color: #6cc04a; }
