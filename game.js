@@ -1,5 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
-import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { M, rbox, mesh, canvasTexture, ctx, rand, randi, pick, clamp, heartGeometry } from './util.js';
+import { makeCustomer, setFace, STYLES } from './characters.js';
+import { sfx, startMusic, unlockAudio, settings as audioSettings, setSfx, setMusic } from './audio.js';
 
 /* =========================================================
    THE LITTLE TAPRI — a cutesy gol gappa stall
@@ -17,11 +20,6 @@ const PRICE_PER_PURI = 5;      // ₹ per gol gappa
 const SLOTS = [-2.9, 0.05, 2.9];
 const CUSTOMER_Z = -2.75;
 
-const rand = (a, b) => a + Math.random() * (b - a);
-const randi = (a, b) => Math.floor(rand(a, b + 1));
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
 /* ---------------- renderer / scene ---------------- */
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -33,17 +31,22 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
 
 const scene = new THREE.Scene();
+ctx.root = scene;
 const SKY = 0xffd4a8;
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 20, 42);
+// soft studio reflections so steel and foil look shiny
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.45;
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 const camTarget = new THREE.Vector3(0, 2.6, -0.8);
 const camDir = new THREE.Vector3(0, 0.74, 1).normalize();
 let camDist = 11;
 
-scene.add(new THREE.HemisphereLight(0xfff4e2, 0xc48e6a, 1.5));
-const sun = new THREE.DirectionalLight(0xfff0d6, 2.4);
+scene.add(new THREE.HemisphereLight(0xfff4e2, 0xc48e6a, 1.15));
+const sun = new THREE.DirectionalLight(0xfff0d6, 2.2);
 sun.position.set(-7, 13, 8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -56,36 +59,11 @@ const rim = new THREE.DirectionalLight(0xffc2e0, 0.6);
 rim.position.set(6, 6, -10);
 scene.add(rim);
 
-/* ---------------- helpers ---------------- */
-const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0, ...o });
-const rbox = (w, h, d, r = 0.08, seg = 3) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
-
-function mesh(geo, mat, { pos, rot, scale, cast = true, receive = true, parent } = {}) {
-  const m = new THREE.Mesh(geo, mat);
-  if (pos) m.position.set(...pos);
-  if (rot) m.rotation.set(...rot);
-  if (scale) (typeof scale === 'number' ? m.scale.setScalar(scale) : m.scale.set(...scale));
-  m.castShadow = cast;
-  m.receiveShadow = receive;
-  (parent || scene).add(m);
-  return m;
-}
-
-function canvasTexture(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
 // shared materials
 const MAT = {
-  steel: M(0xc8d4de, { roughness: 0.35, metalness: 0.35 }),
-  steelLight: M(0xe6edf3, { roughness: 0.3, metalness: 0.3 }),
-  steelDark: M(0x8e9daa, { roughness: 0.4, metalness: 0.4 }),
+  steel: M(0xc8d4de, { roughness: 0.3, metalness: 0.5 }),
+  steelLight: M(0xe6edf3, { roughness: 0.28, metalness: 0.4 }),
+  steelDark: M(0x8e9daa, { roughness: 0.35, metalness: 0.5 }),
   red: M(0xe8553f),
   redDark: M(0xb93a2a),
   yellow: M(0xffc23d),
@@ -99,17 +77,17 @@ const MAT = {
   aloo: M(0xf2cd5c, { roughness: 0.8 }),
   chana: M(0xc7863d, { roughness: 0.6 }),
   dhaniya: M(0x4caf50),
-  paper: M(0xf6e3bd, { roughness: 0.9, side: THREE.DoubleSide }),
   black: M(0x2b1d16, { roughness: 0.3 }),
-  glass: new THREE.MeshStandardMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false }),
+  glass: new THREE.MeshStandardMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, depthWrite: false }),
   leaf: M(0x5dbb63),
   leafDark: M(0x3f9a4c),
 };
 
-/* ---------------- tweens & particles ---------------- */
+/* ---------------- tweens ---------------- */
 const tweens = [];
 const easeInOut = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 const easeOutBack = (k) => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const linear = (k) => k;
 function tween(dur, fn, ease = easeInOut) {
   return new Promise((res) => tweens.push({ t: 0, dur, fn, ease, res }));
 }
@@ -130,80 +108,101 @@ function moveArc(obj, to, dur, h = 0.6) {
     obj.position.y += Math.sin(Math.PI * k) * h;
   });
 }
+// jelly squash & stretch
+function squash(obj, amt = 0.22, dur = 0.45, base = obj.scale.clone()) {
+  return tween(dur, (k) => {
+    const w = Math.sin(k * Math.PI * 3) * (1 - k) * amt;
+    obj.scale.set(base.x * (1 + w), base.y * (1 - w), base.z * (1 + w));
+  }, linear).then(() => obj.scale.copy(base));
+}
 
-const particles = [];
+/* ---------------- effects ---------------- */
+const fx = [];
+function addFx(obj, life, update) {
+  scene.add(obj);
+  fx.push({ obj, life, t: 0, update });
+}
+function updateFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i];
+    f.t += dt;
+    const k = Math.min(1, f.t / f.life);
+    f.update(k, dt, f.obj);
+    if (k >= 1) { scene.remove(f.obj); fx.splice(i, 1); }
+  }
+}
 const partGeo = new THREE.SphereGeometry(0.05, 8, 6);
-function burst(pos, color, n = 10, speed = 2) {
-  const mat = M(color, { roughness: 0.3 });
+const partMats = new Map();
+const pmat = (c) => { if (!partMats.has(c)) partMats.set(c, M(c, { roughness: 0.3 })); return partMats.get(c); };
+function burst(pos, color, n = 10, speed = 2, size = 1) {
   for (let i = 0; i < n; i++) {
-    const p = mesh(partGeo, mat, { pos: [pos.x, pos.y, pos.z], cast: false });
-    p.scale.setScalar(rand(0.6, 1.4));
-    p.userData.v = new THREE.Vector3(rand(-1, 1), rand(1, 2), rand(-1, 1)).multiplyScalar(speed * 0.6);
-    p.userData.life = rand(0.4, 0.7);
-    particles.push(p);
+    const p = new THREE.Mesh(partGeo, pmat(color));
+    p.position.copy(pos);
+    const s0 = rand(0.6, 1.4) * size;
+    p.scale.setScalar(s0);
+    const v = new THREE.Vector3(rand(-1, 1), rand(1, 2), rand(-1, 1)).multiplyScalar(speed * 0.6);
+    addFx(p, rand(0.4, 0.7), (k, dt, o) => {
+      v.y -= 9 * dt;
+      o.position.addScaledVector(v, dt);
+      o.scale.setScalar(s0 * (1 - k * 0.7));
+    });
   }
 }
-function updateParticles(dt) {
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.userData.v.y -= 9 * dt;
-    p.position.addScaledVector(p.userData.v, dt);
-    p.userData.life -= dt;
-    if (p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
+const heartMat = M(0xff6f91, { roughness: 0.35, emissive: 0xff3d6e, emissiveIntensity: 0.25 });
+function hearts(pos, n = 5) {
+  for (let i = 0; i < n; i++) {
+    const h = new THREE.Mesh(heartGeometry(), heartMat);
+    h.position.copy(pos);
+    const v = new THREE.Vector3(rand(-1.2, 1.2), rand(1.8, 2.8), rand(-0.2, 0.6));
+    const spin = rand(-3, 3), delay = i * 0.07;
+    h.scale.setScalar(0.001);
+    addFx(h, 1.4 + delay, (k, dt, o) => {
+      const t = k * (1.4 + delay) - delay;
+      if (t < 0) return;
+      o.position.addScaledVector(v, dt);
+      v.multiplyScalar(1 - dt * 1.5);
+      o.rotation.y += spin * dt;
+      const s = t < 0.2 ? t / 0.2 : 1 - Math.max(0, (t - 1.0) / 0.4);
+      o.scale.setScalar(0.32 * Math.max(0.001, s));
+    });
   }
 }
-
-/* ---------------- audio ---------------- */
-let actx = null;
-let muted = false;
-function ac() {
-  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state === 'suspended') actx.resume();
-  return actx;
+const sparkMat = M(0xffe066, { emissive: 0xffc23d, emissiveIntensity: 0.8 });
+const sparkGeo = new THREE.OctahedronGeometry(0.09);
+function sparkles(pos, n = 6, spread = 0.6) {
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Mesh(sparkGeo, sparkMat);
+    s.position.copy(pos).add(new THREE.Vector3(rand(-spread, spread), rand(-0.2, spread), rand(-spread, spread) * 0.5));
+    addFx(s, rand(0.5, 0.8), (k, dt, o) => {
+      o.rotation.y += dt * 8;
+      o.position.y += dt * 0.6;
+      o.scale.setScalar(Math.sin(k * Math.PI) * 1.4 + 0.001);
+    });
+  }
 }
-function tone(freq, dur, { type = 'sine', vol = 0.15, slide = 0, delay = 0 } = {}) {
-  if (muted) return;
-  const a = ac();
-  const t0 = a.currentTime + delay;
-  const o = a.createOscillator();
-  const g = a.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t0);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g).connect(a.destination);
-  o.start(t0);
-  o.stop(t0 + dur + 0.02);
+function steam(pos, n = 4) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, roughness: 1 }));
+    m.position.copy(pos).add(new THREE.Vector3((i % 2 ? 1 : -1) * rand(0.4, 0.6), 0, 0));
+    const delay = i * 0.12;
+    const side = m.position.x - pos.x;
+    m.scale.setScalar(0.001);
+    addFx(m, 0.9 + delay, (k, dt, o) => {
+      const t = k * (0.9 + delay) - delay;
+      if (t < 0) return;
+      o.position.y += dt * 1.6;
+      o.position.x += side * dt * 0.8;
+      o.scale.setScalar(0.4 + t * 1.4);
+      o.material.opacity = 0.85 * (1 - t / 0.9);
+    });
+  }
 }
-function noise(dur, { vol = 0.2, freq = 1200, q = 1, delay = 0 } = {}) {
-  if (muted) return;
-  const a = ac();
-  const t0 = a.currentTime + delay;
-  const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-  const src = a.createBufferSource();
-  src.buffer = buf;
-  const f = a.createBiquadFilter();
-  f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-  const g = a.createGain(); g.gain.value = vol;
-  src.connect(f).connect(g).connect(a.destination);
-  src.start(t0);
+function ripple(pos, color) {
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.12, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }));
+  r.rotation.x = -Math.PI / 2;
+  r.position.copy(pos);
+  addFx(r, 0.7, (k, dt, o) => { o.scale.setScalar(1 + k * 2.6); o.material.opacity = 0.9 * (1 - k); });
 }
-const sfx = {
-  pop: () => tone(520, 0.12, { slide: 500, vol: 0.18 }),
-  crunch: () => { noise(0.09, { freq: 2500, q: 0.7, vol: 0.35 }); noise(0.07, { freq: 1800, vol: 0.25, delay: 0.07 }); },
-  squish: () => noise(0.18, { freq: 500, q: 2, vol: 0.4 }),
-  splash: () => { noise(0.35, { freq: 900, q: 0.6, vol: 0.35 }); tone(300, 0.2, { slide: -150, vol: 0.06, type: 'triangle' }); },
-  plop: () => tone(330, 0.12, { slide: -120, vol: 0.2, type: 'triangle' }),
-  coin: () => { tone(988, 0.1, { type: 'square', vol: 0.07 }); tone(1319, 0.35, { type: 'square', vol: 0.07, delay: 0.09 }); },
-  sad: () => { tone(392, 0.2, { type: 'triangle', vol: 0.15 }); tone(311, 0.4, { type: 'triangle', vol: 0.15, delay: 0.18, slide: -60 }); },
-  bell: () => { tone(1568, 0.5, { vol: 0.08 }); tone(2093, 0.6, { vol: 0.05, delay: 0.02 }); },
-  nope: () => tone(180, 0.15, { type: 'square', vol: 0.06 }),
-  toss: () => noise(0.25, { freq: 400, q: 0.5, vol: 0.3 }),
-};
 
 /* =========================================================
    WORLD
@@ -411,7 +410,9 @@ function buildCart() {
     const xx = -4.6 + i * 0.54;
     const yy = cy - 0.95 - Math.sin((i / 17) * Math.PI) * 0.12;
     const c = bulbCols[i % 4];
-    mesh(new THREE.SphereGeometry(0.075, 10, 8), M(c, { emissive: c, emissiveIntensity: 0.9 }), { pos: [xx, yy, 2.4], cast: false });
+    const bm = M(c, { emissive: c, emissiveIntensity: 0.9 });
+    bulbs.push(bm);
+    mesh(new THREE.SphereGeometry(0.075, 10, 8), bm, { pos: [xx, yy, 2.4], cast: false });
   }
 
   buildPuriBox();
@@ -434,11 +435,13 @@ function buildCart() {
   mesh(rbox(0.4, 0.04, 0.08, 0.02), MAT.black, { pos: [0, 0.55, 0], parent: gulla });
   gulla.position.set(4.25, TOP, -1.05);
   scene.add(gulla);
+  gullaRef = gulla;
   coinStack = new THREE.Group();
   coinStack.position.set(4.25, TOP, -0.35);
   scene.add(coinStack);
 }
-let coinStack;
+let coinStack, gullaRef, spoonRef;
+const bulbs = [];
 
 const WORK = new THREE.Vector3(0.95, TOP, 1.15); // where the working puri sits
 const PURI_REST = () => new THREE.Vector3(WORK.x, TOP + 0.3, WORK.z);
@@ -542,8 +545,12 @@ function buildAlooTray() {
   bits(new THREE.BoxGeometry(0.05, 0.02, 0.05), MAT.dhaniya, 30);
   bits(new THREE.BoxGeometry(0.05, 0.03, 0.05), M(0xc0395e), 16); // onion
   // spoon
-  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), MAT.steelDark, { pos: [0.55, 0.5, 0.2], rot: [0, 0, 1.0], parent: g });
-  mesh(new THREE.SphereGeometry(0.13, 12, 8), MAT.steel, { pos: [0.2, 0.3, 0.2], scale: [1, 0.35, 0.8], parent: g });
+  const spoon = new THREE.Group();
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8), MAT.steelDark, { pos: [0.35, 0.2, 0], rot: [0, 0, 1.0], parent: spoon });
+  mesh(new THREE.SphereGeometry(0.13, 12, 8), MAT.steel, { pos: [0, 0, 0], scale: [1, 0.35, 0.8], parent: spoon });
+  spoon.position.set(0.2, 0.3, 0.2);
+  g.add(spoon);
+  spoonRef = spoon;
   g.position.set(-1.25, TOP, 0.05);
   scene.add(g);
   station('aloo', g, 1.05, new THREE.Vector3(-1.25, TOP + 0.55, 0.05));
@@ -566,11 +573,15 @@ function buildPots() {
     }
     // pani surface + floating bits
     const wc = WATER[t].color;
-    mesh(new THREE.CircleGeometry(0.44, 32), M(wc, { roughness: 0.1, metalness: 0.1, emissive: wc, emissiveIntensity: 0.15 }), { pos: [0, 0.92, 0], rot: [-Math.PI / 2, 0, 0], parent: g, cast: false });
+    const surf = new THREE.Group();
+    surf.position.y = 0.92;
+    g.add(surf);
+    mesh(new THREE.CircleGeometry(0.44, 32), M(wc, { roughness: 0.08, metalness: 0.15, emissive: wc, emissiveIntensity: 0.15 }), { rot: [-Math.PI / 2, 0, 0], parent: surf, cast: false });
+    g.userData.surf = surf;
     const bitCol = t === 'namkeen' ? 0x3f9a4c : t === 'masala' ? 0xb8402a : 0xe0a85a;
     for (let b = 0; b < 7; b++) {
       const a = rand(0, Math.PI * 2), r = rand(0.05, 0.33);
-      mesh(t === 'sweet' ? new THREE.SphereGeometry(0.04, 6, 6) : new THREE.BoxGeometry(0.07, 0.015, 0.05), M(bitCol), { pos: [Math.cos(a) * r, 0.93, Math.sin(a) * r], rot: [0, a, 0], parent: g, cast: false });
+      mesh(t === 'sweet' ? new THREE.SphereGeometry(0.04, 6, 6) : new THREE.BoxGeometry(0.07, 0.015, 0.05), M(bitCol), { pos: [Math.cos(a) * r, 0.01, Math.sin(a) * r], rot: [0, a, 0], parent: surf, cast: false });
     }
     // ladle
     mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.85, 8), MAT.steelDark, { pos: [0.28, 1.15, -0.12], rot: [0.3, 0, -0.55], parent: g });
@@ -593,12 +604,35 @@ const potLabels = [];
 
 const BOWL_POS = new THREE.Vector3(2.35, TOP, 1.15);
 let bowl = null;
-const donaProf = [[0.001, 0], [0.28, 0], [0.3, 0.02], [0.48, 0.3], [0.52, 0.32], [0.5, 0.33]];
-const donaGeo = new THREE.LatheGeometry(donaProf.map(([r, y]) => new THREE.Vector2(r, y)), 28);
+// silver-foil paper dona: pleated sides, shiny foil inside, grey paper outside
+function donaGeometry() {
+  const prof = [[0.001, 0], [0.29, 0], [0.31, 0.025], [0.47, 0.28], [0.5, 0.32]];
+  const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 112);
+  const p = g.attributes.position;
+  const PLEATS = 14;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (Math.hypot(x, z) < 0.3) continue; // flat bottom stays flat
+    const u = (Math.atan2(z, x) / (Math.PI * 2)) * PLEATS;
+    const tri = Math.abs(u - Math.floor(u) - 0.5) * 2; // 0..1 triangle wave
+    const h = Math.min(1, y / 0.32);
+    const crinkle = Math.sin(x * 53 + z * 31 + y * 71) * 0.008;
+    const f = 1 + h * (0.06 * (tri - 0.5) + crinkle);
+    p.setX(i, x * f); p.setZ(i, z * f);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const donaGeo = donaGeometry();
+const foilMat = new THREE.MeshStandardMaterial({ color: 0xe6ebf0, metalness: 0.9, roughness: 0.28, side: THREE.BackSide, flatShading: true });
+const foilRimMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, metalness: 0.85, roughness: 0.3, flatShading: true });
+const donaOutMat = new THREE.MeshStandardMaterial({ color: 0xb9b0a4, roughness: 0.95 });
 function makeDona() {
   const g = new THREE.Group();
-  mesh(donaGeo, MAT.paper, { parent: g });
-  mesh(new THREE.TorusGeometry(0.51, 0.018, 6, 28), MAT.red, { pos: [0, 0.325, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
+  mesh(donaGeo, donaOutMat, { parent: g });
+  mesh(donaGeo, foilMat, { parent: g, scale: [0.985, 1, 0.985], cast: false });
+  mesh(new THREE.TorusGeometry(0.505, 0.03, 6, 56), foilRimMat, { pos: [0, 0.32, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
+  for (const r of [0.07, 0.15, 0.23]) mesh(new THREE.TorusGeometry(r, 0.008, 4, 40), foilRimMat, { pos: [0, 0.008, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
   g.scale.setScalar(1.25);
   return g;
 }
@@ -629,14 +663,22 @@ function buildBowlArea() {
 }
 
 function newBowl(animate = true) {
-  bowl = makeDona();
-  bowl.position.copy(BOWL_POS);
-  bowl.userData.items = [];
-  scene.add(bowl);
+  const b = makeDona();
+  b.position.copy(BOWL_POS);
+  b.userData.items = [];
+  b.userData.meshes = [];
+  b.userData.dragKind = 'bowl';
+  scene.add(b);
+  clickables.push(b);
+  bowl = b;
   if (animate) {
-    bowl.scale.setScalar(0.01);
-    tween(0.35, (k) => bowl.scale.setScalar(1.25 * Math.max(0.01, k)), easeOutBack);
+    b.scale.setScalar(0.01);
+    tween(0.4, (k) => b.scale.setScalar(1.25 * Math.max(0.01, k)), easeOutBack);
   }
+}
+function dropBowl(b) {
+  const i = clickables.indexOf(b);
+  if (i >= 0) clickables.splice(i, 1);
 }
 
 const BOWL_SLOTS = [
@@ -647,111 +689,10 @@ const BOWL_SLOTS = [
 /* =========================================================
    CUSTOMERS
    ========================================================= */
-const SKIN = [0xf6cfa3, 0xe9b98a, 0xd59a6a, 0xb87a4b, 0x8f5a36, 0xf2c9a0];
-const CLOTH = [0xff8fab, 0x6ec6ca, 0xffc23d, 0xa78bfa, 0x8fd46a, 0xf7a072, 0x6a8edb, 0xe8553f];
-const HAIR = [0x2b1b17, 0x3b2219, 0x1a1414, 0x5a3825, 0x4a2a1a];
-const SAYINGS = ['Bhaiya!', 'Ek plate please!', 'Jaldi bhaiya!', 'Didi, suniye!', 'Extra teekha!', 'Yum yum!', 'Mera order!', 'Paani zyada!'];
+const SAYINGS = ['Bhaiya!', 'Ek plate please!', 'Jaldi bhaiya!', 'Didi, suniye!', 'Extra teekha!', 'Yum yum!', 'Mera order!', 'Paani zyada!', 'Bhook lagi hai!'];
+const PURI_SCALE = new THREE.Vector3(1.15, 1, 1.15);
+const BOWL_SCALE = new THREE.Vector3(1.25, 1.25, 1.25);
 
-const faceMat = new Map();
-function makeCustomer() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  const skin = M(pick(SKIN));
-  const cloth = M(pick(CLOTH));
-  const hairMat = M(pick(HAIR), { roughness: 0.5 });
-  const HY = 3.25; // head centre
-
-  mesh(new THREE.CapsuleGeometry(0.62, 1.0, 8, 20), cloth, { pos: [0, 1.55, 0], parent: body });
-  // collar / kurta trim
-  mesh(new THREE.TorusGeometry(0.34, 0.06, 8, 20), MAT.white, { pos: [0, 2.55, 0.05], rot: [Math.PI / 2 - 0.2, 0, 0], parent: body, cast: false });
-  for (let b = 0; b < 3; b++) mesh(new THREE.SphereGeometry(0.045, 8, 6), MAT.white, { pos: [0, 2.35 - b * 0.22, 0.63 - b * 0.012], parent: body, cast: false });
-  // arms
-  const armL = new THREE.Group(), armR = new THREE.Group();
-  mesh(new THREE.CapsuleGeometry(0.17, 0.6, 6, 12), cloth, { pos: [0, -0.4, 0], parent: armL });
-  mesh(new THREE.SphereGeometry(0.17, 12, 10), skin, { pos: [0, -0.85, 0], parent: armL });
-  mesh(new THREE.CapsuleGeometry(0.17, 0.6, 6, 12), cloth, { pos: [0, -0.4, 0], parent: armR });
-  mesh(new THREE.SphereGeometry(0.17, 12, 10), skin, { pos: [0, -0.85, 0], parent: armR });
-  armL.position.set(-0.68, 2.35, 0); armL.rotation.z = -0.25;
-  armR.position.set(0.68, 2.35, 0); armR.rotation.z = 0.25;
-  body.add(armL, armR);
-
-  const head = new THREE.Group();
-  head.position.y = HY;
-  body.add(head);
-  mesh(new THREE.SphereGeometry(0.66, 32, 24), skin, { parent: head });
-  // ears
-  mesh(new THREE.SphereGeometry(0.13, 10, 8), skin, { pos: [-0.64, -0.02, 0], scale: [0.6, 1, 1], parent: head });
-  mesh(new THREE.SphereGeometry(0.13, 10, 8), skin, { pos: [0.64, -0.02, 0], scale: [0.6, 1, 1], parent: head });
-  // hair
-  const style = randi(0, 4);
-  const cap = mesh(new THREE.SphereGeometry(0.7, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat, { parent: head });
-  cap.rotation.x = -0.35;
-  if (style === 0) { // bun
-    mesh(new THREE.SphereGeometry(0.28, 16, 12), hairMat, { pos: [0, 0.6, -0.35], parent: head });
-    mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 16), M(pick([0xff6f91, 0xffd23f, 0x6ec6ca])), { pos: [0, 0.5, -0.24], rot: [0.9, 0, 0], parent: head });
-  } else if (style === 1) { // braids
-    for (const sx of [-1, 1]) {
-      mesh(new THREE.CapsuleGeometry(0.13, 0.7, 6, 10), hairMat, { pos: [sx * 0.55, -0.45, -0.15], rot: [0, 0, sx * 0.15], parent: head });
-      mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0xff6f91), { pos: [sx * 0.6, -0.92, -0.15], parent: head });
-    }
-  } else if (style === 2) { // gandhi topi
-    mesh(rbox(0.95, 0.32, 0.55, 0.1), MAT.white, { pos: [0, 0.62, -0.02], rot: [-0.15, 0, 0], parent: head });
-  } else if (style === 3) { // spiky fringe
-    for (let s = 0; s < 5; s++) mesh(new THREE.ConeGeometry(0.14, 0.32, 8), hairMat, { pos: [-0.36 + s * 0.18, 0.55, 0.32], rot: [0.9, 0, (s - 2) * 0.2], parent: head });
-  } else { // cap
-    mesh(new THREE.SphereGeometry(0.71, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.42), M(pick(CLOTH)), { rot: [-0.25, 0, 0], parent: head });
-    mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 20, 1, false, -Math.PI / 2, Math.PI), M(pick(CLOTH)), { pos: [0, 0.38, 0.38], rot: [0.25, 0, 0], scale: [1, 1, 1.2], parent: head });
-  }
-  // eyes
-  const eyes = [];
-  for (const sx of [-1, 1]) {
-    const e = new THREE.Group();
-    mesh(new THREE.SphereGeometry(0.085, 12, 10), MAT.black, { scale: [1, 1.2, 0.6], parent: e, cast: false });
-    mesh(new THREE.SphereGeometry(0.028, 8, 6), MAT.white, { pos: [0.025 * sx, 0.04, 0.05], parent: e, cast: false });
-    e.position.set(sx * 0.23, 0.04, 0.6);
-    head.add(e);
-    eyes.push(e);
-  }
-  // blush
-  const blushMat = new THREE.MeshBasicMaterial({ color: 0xff8fa3, transparent: true, opacity: 0.55, depthWrite: false });
-  for (const sx of [-1, 1]) {
-    const b = mesh(new THREE.CircleGeometry(0.11, 16), blushMat, { pos: [sx * 0.38, -0.14, 0.51], cast: false, parent: head });
-    b.lookAt(head.localToWorld(new THREE.Vector3(sx * 0.38 * 2, -0.28, 1.02)));
-    b.rotation.set(0.2, sx * 0.62, 0);
-  }
-  // mouth
-  const mouthMat = M(0x7a2b2b);
-  const smile = mesh(new THREE.TorusGeometry(0.1, 0.028, 8, 16, Math.PI), mouthMat, { pos: [0, -0.2, 0.62], rot: [0, 0, Math.PI], parent: head, cast: false });
-  const frown = mesh(new THREE.TorusGeometry(0.09, 0.028, 8, 16, Math.PI), mouthMat, { pos: [0, -0.27, 0.6], parent: head, cast: false });
-  frown.visible = false;
-  const open = mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mouthMat, { pos: [0, -0.18, 0.6], rot: [-0.2, 0, 0], scale: [1, 1, 0.5], parent: head, cast: false });
-  open.visible = false;
-  // angry brows
-  const brows = new THREE.Group();
-  for (const sx of [-1, 1]) mesh(rbox(0.18, 0.04, 0.04, 0.015), MAT.black, { pos: [sx * 0.23, 0.2, 0.6], rot: [0, 0, sx * 0.35], parent: brows, cast: false });
-  brows.visible = false;
-  head.add(brows);
-
-  root.scale.setScalar(1.12);
-  root.userData.parts = { body, head, armL, armR, smile, frown, open, brows, eyes, skin };
-  return root;
-}
-
-function setMood(c, mood) {
-  const p = c.mesh.userData.parts;
-  p.smile.visible = mood === 'neutral';
-  p.open.visible = mood === 'happy';
-  p.frown.visible = mood === 'sad' || mood === 'angry';
-  p.brows.visible = mood === 'angry';
-  p.skin.emissive.setHex(mood === 'angry' ? 0x8a1c00 : 0x000000);
-  p.skin.emissiveIntensity = mood === 'angry' ? 0.35 : 0;
-  c.mood = mood;
-}
-
-/* =========================================================
-   GAME STATE
-   ========================================================= */
 const state = {
   phase: 'title', // title | play | over
   time: 0,
@@ -761,9 +702,8 @@ const state = {
   left: 0,
   customers: [],
   nextSpawn: 0,
-  served: 0,
   busy: false,
-  working: null,      // the puri in hand: {mesh, stage: 'plain'|'stuffed'|'filled', type}
+  working: null, // puri in hand: {mesh, stage: 'plain'|'stuffed'|'filled', type}
 };
 
 function makeOrder() {
@@ -784,33 +724,41 @@ function freeSlot() {
   return free.length ? pick(free) : -1;
 }
 
+function newCustomer(style, x, z, slot) {
+  const m = makeCustomer(style);
+  m.position.set(x, 0, z);
+  scene.add(m);
+  const c = {
+    mesh: m, style, slot, order: {}, count: 0, patienceMax: 1, patience: 1,
+    state: 'wait', path: [], speed: 4.2, walkT: Math.random() * 10,
+    bubble: null, mood: 'neutral', exitX: 15, waveT: 0, served: false, spin: false,
+  };
+  m.userData.customer = c;
+  return c;
+}
+
 function spawnCustomer() {
   const slot = freeSlot();
   if (slot < 0) return;
+  const present = new Set(state.customers.map((c) => c.style));
+  const style = pick(STYLES.filter((s) => !present.has(s)));
   const fromLeft = Math.random() < 0.5;
-  const m = makeCustomer();
-  m.position.set(fromLeft ? -15 : 15, 0, -4.6);
-  m.rotation.y = fromLeft ? Math.PI / 2 : -Math.PI / 2;
-  scene.add(m);
-  const order = makeOrder();
-  const late = state.time / DAY_LENGTH;
-  const count = Object.values(order).reduce((a, b) => a + b, 0);
-  const c = {
-    mesh: m, slot, order, count,
-    patienceMax: 34 + count * 6 - late * 10,
-    patience: 0,
-    state: 'walk',
-    path: [new THREE.Vector3(SLOTS[slot], 0, -4.6), new THREE.Vector3(SLOTS[slot], 0, CUSTOMER_Z)],
-    speed: 4.2,
-    walkT: Math.random() * 10,
-    bubble: null,
-    mood: 'neutral',
-    exitX: fromLeft ? 15 : -15,
-  };
+  const c = newCustomer(style, fromLeft ? -15 : 15, -4.6, slot);
+  c.mesh.rotation.y = fromLeft ? Math.PI / 2 : -Math.PI / 2;
+  c.order = makeOrder();
+  c.count = Object.values(c.order).reduce((a, b) => a + b, 0);
+  c.patienceMax = 36 + c.count * 6 - (state.time / DAY_LENGTH) * 10;
   c.patience = c.patienceMax;
-  m.userData.customer = c;
-  clickables.push(m);
+  c.state = 'walk';
+  c.path = [new THREE.Vector3(SLOTS[slot], 0, -4.6), new THREE.Vector3(SLOTS[slot], 0, CUSTOMER_Z)];
+  c.exitX = fromLeft ? 15 : -15;
+  clickables.push(c.mesh);
   state.customers.push(c);
+}
+
+function setMood(c, mood) {
+  c.mood = mood;
+  setFace(c.mesh, mood);
 }
 
 function makeBubble(c) {
@@ -820,11 +768,11 @@ function makeBubble(c) {
     .map((t) => `<div class="chip"><span class="drop" style="background:${WATER[t].css}"></span>${WATER[t].name}<span class="n">×${c.order[t]}</span></div>`)
     .join('');
   el.innerHTML = `<div class="say">${pick(SAYINGS)}</div><div class="items">${items}</div><div class="patience"><i></i></div>`;
-  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); tryServe(c); });
+  el._customer = c;
+  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); unlockAudio(); tryServe(c); });
   labelsEl.appendChild(el);
   c.bubble = el;
   c.bar = el.querySelector('.patience i');
-  sfx.bell();
 }
 
 function removeBubble(c) {
@@ -839,13 +787,16 @@ function customerLeave(c, mood) {
   c.state = 'leave';
   setMood(c, mood);
   removeBubble(c);
-  c.path = [new THREE.Vector3(SLOTS[c.slot], 0, -4.6), new THREE.Vector3(c.exitX, 0, -4.6)];
+  c.path = [new THREE.Vector3(c.mesh.position.x, 0, -4.6), new THREE.Vector3(c.exitX, 0, -4.6)];
   const i = clickables.indexOf(c.mesh);
   if (i >= 0) clickables.splice(i, 1);
   c.slot = -1 - Math.random(); // frees the slot
 }
 
+const headPos = (c) => c.mesh.userData.parts.head.getWorldPosition(new THREE.Vector3());
+
 function updateCustomers(dt) {
+  const look = drag.obj ? drag.obj.position : state.working ? state.working.mesh.position : null;
   for (let i = state.customers.length - 1; i >= 0; i--) {
     const c = state.customers[i];
     const m = c.mesh;
@@ -862,7 +813,9 @@ function updateCustomers(dt) {
         if (!c.path.length) {
           if (c.state === 'walk') {
             c.state = 'wait';
+            c.waveT = 1.3;
             makeBubble(c);
+            sfx.bell();
           } else {
             scene.remove(m);
             state.customers.splice(i, 1);
@@ -872,26 +825,52 @@ function updateCustomers(dt) {
       } else {
         m.position.addScaledVector(d.normalize(), step);
         const targetRot = Math.atan2(d.x, d.z);
-        m.rotation.y += (targetRot - m.rotation.y) * Math.min(1, dt * 10);
+        let diff = targetRot - m.rotation.y;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        m.rotation.y += diff * Math.min(1, dt * 10);
       }
-      // waddle
-      p.body.position.y = Math.abs(Math.sin(c.walkT * 9)) * 0.18;
-      p.body.rotation.z = Math.sin(c.walkT * 9) * 0.08;
-      p.armL.rotation.x = Math.sin(c.walkT * 9) * 0.6;
-      p.armR.rotation.x = -Math.sin(c.walkT * 9) * 0.6;
+      // happy little hop-waddle
+      const ph = c.walkT * 9;
+      p.body.position.y = Math.abs(Math.sin(ph)) * 0.22;
+      p.body.rotation.z = Math.sin(ph) * 0.1;
+      const sq = 1 + Math.cos(ph * 2) * 0.04;
+      p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+      p.armL.rotation.x = Math.sin(ph) * 0.7;
+      p.armR.rotation.x = -Math.sin(ph) * 0.7;
+      p.head.rotation.y *= 0.9;
     } else if (c.state === 'wait') {
-      m.rotation.y += (0 - m.rotation.y) * Math.min(1, dt * 8);
+      if (!c.spin) {
+        let diff = Math.atan2(Math.sin(-m.rotation.y), Math.cos(-m.rotation.y));
+        m.rotation.y += diff * Math.min(1, dt * 8);
+      }
       p.body.rotation.z *= 0.85;
       p.armL.rotation.x *= 0.85; p.armR.rotation.x *= 0.85;
-      if (c.mood === 'happy') {
-        p.body.position.y = Math.abs(Math.sin(c.walkT * 10)) * 0.35;
-      } else {
-        p.body.position.y = Math.sin(c.walkT * 2.2) * 0.04 + 0.02;
-        p.head.rotation.z = Math.sin(c.walkT * 1.3) * 0.08;
+      const br = Math.sin(c.walkT * 2.4) * 0.018;
+      p.body.scale.set(1 + br, 1 - br, 1 + br);
+      if (c.mood === 'happy') p.body.position.y = Math.abs(Math.sin(c.walkT * 10)) * 0.3;
+      else p.body.position.y += (0 - p.body.position.y) * 0.3;
+      // waving
+      if (c.waveT > 0) {
+        c.waveT -= dt;
+        p.armR.rotation.z += (2.5 + Math.sin(c.walkT * 14) * 0.35 - p.armR.rotation.z) * 0.3;
+      } else p.armR.rotation.z += (0.35 - p.armR.rotation.z) * 0.15;
+      p.armL.rotation.z += (-0.35 - p.armL.rotation.z) * 0.15;
+      // watch the gol gappa being made
+      if (!c.served) {
+        let yaw = 0, pitch = 0;
+        if (look) {
+          yaw = clamp(Math.atan2(look.x - m.position.x, look.z - m.position.z) * 0.7, -0.6, 0.6);
+          pitch = 0.1;
+        }
+        p.head.rotation.y += (yaw - p.head.rotation.y) * 0.1;
+        p.head.rotation.x += (pitch - p.head.rotation.x) * 0.1;
+        p.head.rotation.z = Math.sin(c.walkT * 1.3) * 0.06;
       }
       // blink
-      const blink = (c.walkT % 3.3) < 0.12 ? 0.1 : 1;
+      const blink = (c.walkT % 3.3) < 0.12 ? 0.12 : 1;
       p.eyes.forEach((e) => (e.scale.y = blink));
+      // title-screen friends wave every now and then
+      if (state.phase === 'title' && c.waveT <= 0 && Math.random() < dt * 0.25) c.waveT = 1.4;
       if (state.phase === 'play' && !c.served) {
         c.patience -= dt;
         const f = clamp(c.patience / c.patienceMax, 0, 1);
@@ -900,11 +879,15 @@ function updateCustomers(dt) {
           c.bar.style.background = f > 0.5 ? '#6cc04a' : f > 0.25 ? '#ffb52e' : '#ff5a4a';
         }
         if (f < 0.25 && c.mood === 'neutral') setMood(c, 'sad');
-        if (f < 0.25) p.body.position.x = Math.sin(c.walkT * 30) * 0.03;
+        if (f < 0.25) {
+          p.body.position.x = Math.sin(c.walkT * 30) * 0.03;
+          p.sweat.position.y = 0.45 - ((c.walkT * 0.6) % 0.3);
+        }
         if (c.patience <= 0) {
           state.left++;
-          sfx.sad();
+          sfx.hmph();
           floatText(headScreen(c), 'Hmph!', 'bad');
+          steam(headPos(c).add(new THREE.Vector3(0, 0.9, 0)));
           customerLeave(c, 'angry');
         }
       }
@@ -920,155 +903,271 @@ function hint(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(hint.t);
-  hint.t = setTimeout(() => el.classList.remove('show'), 1600);
+  hint.t = setTimeout(() => el.classList.remove('show'), 1700);
   sfx.nope();
 }
+function stepHint() {
+  const w = state.working;
+  if (!w) return hint('Grab a puri from the box first!');
+  if (w.stage === 'plain') return hint('Stuff it with aloo + chana first!');
+  if (w.stage === 'stuffed') return hint('Dunk it in a pani matka!');
+  return hint('Pop it into the bowl!');
+}
 
-function shake(group) {
-  const x0 = group.position.x;
-  tween(0.3, (k) => (group.position.x = x0 + Math.sin(k * Math.PI * 6) * 0.06 * (1 - k)), (k) => k);
+function setWorking(pm) {
+  pm.userData.dragKind = 'puri';
+  clickables.push(pm);
+  state.working = { mesh: pm, stage: 'plain', type: null };
+}
+function clearWorking() {
+  const w = state.working;
+  if (!w) return;
+  const i = clickables.indexOf(w.mesh);
+  if (i >= 0) clickables.splice(i, 1);
+  state.working = null;
+}
+
+function spawnPuri() {
+  const pm = makePuriMesh();
+  pm.position.copy(stations.puris.group.position).add(new THREE.Vector3(0, 0.85, 0.45));
+  scene.add(pm);
+  setWorking(pm);
+  sfx.crunch();
+  stations.puris.sq = 1;
+  pm.scale.setScalar(0.01);
+  tween(0.3, (k) => pm.scale.set(PURI_SCALE.x * k + 0.01, PURI_SCALE.y * k + 0.01, PURI_SCALE.z * k + 0.01), easeOutBack);
+  updateTossBtn();
+  return pm;
+}
+
+async function settlePuri(pm) {
+  pm.rotation.set(0, 0, 0);
+  await moveArc(pm, PURI_REST(), 0.35, 0.45);
+  sfx.land();
+  await squash(pm, 0.28, 0.35, PURI_SCALE);
+}
+
+async function returnPuri() {
+  const w = state.working;
+  if (!w) return;
+  state.busy = true;
+  await settlePuri(w.mesh);
+  state.busy = false;
 }
 
 async function pickPuri() {
   if (state.working) return hint('Finish the puri in hand first!');
   if (bowl.userData.items.length >= BOWL_SLOTS.length) return hint('The bowl is full — serve it!');
   state.busy = true;
-  const pm = makePuriMesh();
-  const st = stations.puris;
-  pm.position.copy(st.group.position).add(new THREE.Vector3(0, 0.9, 0.5));
-  scene.add(pm);
-  pm.scale.setScalar(0.01);
-  sfx.crunch();
-  state.working = { mesh: pm, stage: 'plain', type: null };
-  tween(0.2, (k) => pm.scale.set(1.15 * k + 0.01, k + 0.01, 1.15 * k + 0.01));
-  // give it a little thumb-poke crack
-  await moveArc(pm, PURI_REST(), 0.5, 0.9);
-  sfx.pop();
+  await settlePuri(spawnPuri());
   state.busy = false;
 }
 
 async function stuffPuri() {
   const w = state.working;
-  if (!w) return hint('Pick a puri first!');
-  if (w.stage !== 'plain') return hint(w.stage === 'stuffed' ? 'Now dip it in pani!' : 'Put it in the bowl!');
+  if (!w) return stepHint();
+  if (w.stage !== 'plain') return stepHint();
   state.busy = true;
+  w.mesh.rotation.set(0, 0, 0);
   const tray = stations.aloo.group.position;
-  await moveArc(w.mesh, new THREE.Vector3(tray.x, TOP + 0.85, tray.z), 0.4, 0.5);
-  await tween(0.15, (k) => (w.mesh.position.y = TOP + 0.85 - k * 0.3));
+  await moveArc(w.mesh, new THREE.Vector3(tray.x, TOP + 0.85, tray.z), 0.3, 0.4);
+  await tween(0.14, (k) => (w.mesh.position.y = TOP + 0.85 - k * 0.35));
   sfx.squish();
+  stations.aloo.sq = 1;
   w.mesh.userData.fill.visible = true;
-  burst(w.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xf2cd5c, 6, 1.2);
-  await tween(0.15, (k) => (w.mesh.position.y = TOP + 0.55 + k * 0.3));
-  await moveArc(w.mesh, PURI_REST(), 0.4, 0.4);
+  burst(w.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xf2cd5c, 7, 1.3);
+  burst(w.mesh.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xc7863d, 4, 1.3);
+  tween(0.5, (k) => (spoonRef.rotation.z = Math.sin(k * Math.PI * 4) * 0.4 * (1 - k)), linear);
+  squash(w.mesh, 0.3, 0.35, PURI_SCALE);
+  await tween(0.14, (k) => (w.mesh.position.y = TOP + 0.5 + k * 0.35));
   w.stage = 'stuffed';
+  await settlePuri(w.mesh);
   state.busy = false;
 }
 
 async function dipPuri(type) {
   const w = state.working;
-  if (!w) return hint('Pick a puri first!');
-  if (w.stage === 'plain') return hint('Stuff it with aloo + chana first!');
-  if (w.stage === 'filled') return hint('Already has pani — into the bowl!');
+  if (!w || w.stage !== 'stuffed') return stepHint();
   state.busy = true;
-  const pot = pots[type].position;
+  w.mesh.rotation.set(0, 0, 0);
+  const pot = pots[type];
   const top = TOP + 0.95;
-  await moveArc(w.mesh, new THREE.Vector3(pot.x, top + 0.55, pot.z), 0.4, 0.4);
-  await tween(0.22, (k) => (w.mesh.position.y = top + 0.55 - k * 0.75));
-  sfx.splash();
-  burst(new THREE.Vector3(pot.x, top, pot.z), WATER[type].color, 14, 2.2);
-  w.mesh.userData.water.material.color.setHex(WATER[type].color);
-  w.mesh.userData.water.material.emissive.setHex(WATER[type].color);
-  w.mesh.userData.water.material.emissiveIntensity = 0.2;
+  await moveArc(w.mesh, new THREE.Vector3(pot.position.x, top + 0.55, pot.position.z), 0.32, 0.35);
+  await tween(0.2, (k) => (w.mesh.position.y = top + 0.55 - k * 0.75));
+  sfx.bloop();
+  stations['pot-' + type].sq = 1;
+  const surf = new THREE.Vector3(pot.position.x, top - 0.08, pot.position.z);
+  ripple(surf.clone().add(new THREE.Vector3(0, 0.02, 0)), WATER[type].color);
+  burst(new THREE.Vector3(pot.position.x, top, pot.position.z), WATER[type].color, 14, 2.3);
+  const wm = w.mesh.userData.water.material;
+  wm.color.setHex(WATER[type].color);
+  wm.emissive.setHex(WATER[type].color);
+  wm.emissiveIntensity = 0.2;
   w.mesh.userData.water.visible = true;
-  await wait(0.1);
-  await tween(0.22, (k) => (w.mesh.position.y = top - 0.2 + k * 0.75));
-  await moveArc(w.mesh, PURI_REST(), 0.4, 0.3);
+  await wait(0.12);
+  await tween(0.2, (k) => (w.mesh.position.y = top - 0.2 + k * 0.75));
+  // a few drips as it comes out
+  burst(w.mesh.position.clone(), WATER[type].color, 4, 0.6, 0.7);
   w.stage = 'filled';
   w.type = type;
+  await settlePuri(w.mesh);
   state.busy = false;
 }
 
 async function dropInBowl() {
   const w = state.working;
-  if (!w) return hint(bowl.userData.items.length ? 'Tap a customer to serve!' : 'Pick a puri first!');
-  if (w.stage !== 'filled') return hint(w.stage === 'plain' ? 'Stuff it with aloo + chana first!' : 'Dip it in pani first!');
+  if (!w) return hint(bowl.userData.items.length ? 'Drag the bowl to a customer!' : 'Grab a puri from the box first!');
+  if (w.stage !== 'filled') return stepHint();
   const items = bowl.userData.items;
   if (items.length >= BOWL_SLOTS.length) return hint('The bowl is full — serve it!');
   state.busy = true;
+  w.mesh.rotation.set(0, 0, 0);
   const slot = BOWL_SLOTS[items.length];
-  const world = bowl.localToWorld(new THREE.Vector3(...slot));
-  await moveArc(w.mesh, world, 0.35, 0.5);
+  const target = bowl.localToWorld(new THREE.Vector3(...slot));
+  await moveArc(w.mesh, target, 0.32, 0.55);
   bowl.attach(w.mesh);
   w.mesh.position.set(...slot);
   w.mesh.scale.set(0.82, 0.72, 0.82);
   w.mesh.rotation.set(rand(-0.12, 0.12), rand(0, 6), rand(-0.12, 0.12));
   items.push(w.type);
+  bowl.userData.meshes.push(w.mesh);
   sfx.plop();
-  state.working = null;
+  squash(bowl, 0.15, 0.35, BOWL_SCALE);
+  sparkles(target, 4, 0.3);
+  clearWorking();
   state.busy = false;
   updateTossBtn();
 }
 
 function bowlMatches(order) {
-  const items = bowl.userData.items;
   const count = {};
-  items.forEach((t) => (count[t] = (count[t] || 0) + 1));
+  bowl.userData.items.forEach((t) => (count[t] = (count[t] || 0) + 1));
   return TYPES.every((t) => (count[t] || 0) === (order[t] || 0));
+}
+
+async function returnBowl() {
+  state.busy = true;
+  bowl.rotation.set(0, 0, 0);
+  await moveArc(bowl, BOWL_POS, 0.3, 0.35);
+  sfx.land();
+  await squash(bowl, 0.15, 0.3, BOWL_SCALE);
+  state.busy = false;
 }
 
 async function tryServe(c) {
   if (state.phase !== 'play' || state.busy || c.state !== 'wait' || c.served) return;
-  const items = bowl.userData.items;
-  if (!items.length) return hint(state.working ? 'Finish the puri and put it in the bowl!' : 'Make their gol gappas first!');
+  const b = bowl;
+  if (!b.userData.items.length) return hint(state.working ? 'Finish the puri and pop it in the bowl!' : 'Make their gol gappas first!');
   state.busy = true;
   c.served = true;
   const correct = bowlMatches(c.order);
-  const b = bowl;
+  dropBowl(b);
   bowl = null;
-  const dest = new THREE.Vector3(c.mesh.position.x, TOP + 0.5, -1.75);
-  await moveArc(b, dest, 0.45, 0.8);
+  removeBubble(c);
+  b.rotation.set(0, 0, 0);
+  sfx.whoosh();
+  await moveArc(b, new THREE.Vector3(c.mesh.position.x, TOP, -1.5), 0.45, 0.9);
+  sfx.land();
+  squash(b, 0.2, 0.4, BOWL_SCALE);
   newBowl(true);
   state.busy = false;
   updateTossBtn();
-  const sp = headScreen(c);
-  if (correct) {
-    const f = clamp(c.patience / c.patienceMax, 0, 1);
-    const tip = Math.round(f * 3) * 5;
-    const earned = c.count * PRICE_PER_PURI + tip;
-    state.coins += earned;
-    state.happy++;
-    setMood(c, 'happy');
-    sfx.coin();
-    floatText(sp, `+₹${earned}${tip ? ' (tip!)' : ''}`, 'good');
-    setTimeout(() => floatText(headScreen(c), '♥', 'heart'), 250);
-    burst(dest.clone().add(new THREE.Vector3(0, 0.4, 0)), 0xffd23f, 12, 2);
-    addCoins(Math.ceil(earned / 10));
-    bumpHud();
-  } else {
-    state.wrong++;
-    setMood(c, 'angry');
-    sfx.sad();
-    floatText(sp, 'Galat order!', 'bad');
+  if (correct) eatAndPay(c, b);
+  else rejectOrder(c, b);
+}
+
+async function eatAndPay(c, b) {
+  const p = c.mesh.userData.parts;
+  setMood(c, 'happy');
+  sparkles(headPos(c).add(new THREE.Vector3(0, 0.6, 0.3)), 5);
+  await wait(0.35);
+  for (const pm of [...b.userData.meshes]) {
+    setMood(c, 'eat');
+    scene.attach(pm);
+    const mouth = p.head.localToWorld(c.mesh.userData.mouthLocal.clone());
+    await moveArc(pm, mouth, 0.28, 0.6);
+    scene.remove(pm);
+    sfx.chomp();
+    burst(mouth, 0xeaa64a, 5, 1.1, 0.7);
+    setMood(c, 'neutral');
+    await tween(0.34, (k) => {
+      const w = Math.abs(Math.sin(k * Math.PI * 3));
+      p.cheeks.forEach((ch) => ch.scale.set(1.2 * (1 + w * 0.5), 0.8 * (1 + w * 0.5), 1));
+      p.head.scale.set(1 + w * 0.05, 1 - w * 0.04, 1);
+    }, linear);
+    p.head.scale.set(1, 1, 1);
+    p.cheeks.forEach((ch) => ch.scale.set(1.2, 0.8, 1));
   }
-  removeBubble(c);
-  await tween(0.35, (k) => b.scale.setScalar(1.25 * (1 - k) + 0.001));
+  // paid and happy!
+  const f = clamp(c.patience / c.patienceMax, 0, 1);
+  const tip = Math.round(f * 3) * 5;
+  const earned = c.count * PRICE_PER_PURI + tip;
+  state.coins += earned;
+  state.happy++;
+  setMood(c, 'happy');
+  sfx.yum();
+  setTimeout(() => sfx.yay(), 150);
+  const hp = headPos(c);
+  hearts(hp.clone().add(new THREE.Vector3(0, 0.7, 0.5)), 6);
+  floatText(headScreen(c), `+₹${earned}${tip ? ' tip!' : ''}`, 'good');
+  c.spin = true;
+  tween(0.65, (k) => { c.mesh.position.y = Math.sin(k * Math.PI) * 0.9; c.mesh.rotation.y = k * Math.PI * 2; })
+    .then(() => { c.mesh.position.y = 0; c.mesh.rotation.y = 0; c.spin = false; });
+  flyCoins(hp, Math.min(6, Math.ceil(earned / 8)));
+  bumpHud();
+  tween(0.3, (k) => b.scale.setScalar(1.25 * (1 - k) + 0.001)).then(() => scene.remove(b));
+  await wait(1.2);
+  c.waveT = 2.5;
+  customerLeave(c, 'happy');
+}
+
+async function rejectOrder(c, b) {
+  const p = c.mesh.userData.parts;
+  state.wrong++;
+  setMood(c, 'angry');
+  sfx.hmph();
+  floatText(headScreen(c), 'Galat order!', 'bad');
+  steam(headPos(c).add(new THREE.Vector3(0, 0.9, 0)));
+  await tween(0.8, (k) => (p.head.rotation.y = Math.sin(k * Math.PI * 6) * 0.5 * (1 - k)), linear);
+  await tween(0.3, (k) => b.scale.setScalar(1.25 * (1 - k) + 0.001));
   scene.remove(b);
-  await wait(correct ? 1.0 : 0.6);
-  customerLeave(c, correct ? 'happy' : 'angry');
+  await wait(0.3);
+  customerLeave(c, 'angry');
+}
+
+const coinGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.04, 18);
+const coinMat = M(0xffc23d, { metalness: 0.6, roughness: 0.3 });
+async function flyCoins(from, n) {
+  const box = gullaRef.position.clone().add(new THREE.Vector3(0, 0.6, 0));
+  for (let i = 0; i < n; i++) {
+    const c = mesh(coinGeo, coinMat, { cast: false });
+    c.position.copy(from).add(new THREE.Vector3(rand(-0.3, 0.3), 0.2, 0.3));
+    c.rotation.x = Math.PI / 2;
+    tween(0.6, (k) => (c.rotation.y = k * 12), linear);
+    moveArc(c, box, 0.6, 1.4).then(() => {
+      scene.remove(c);
+      addCoins(1);
+      sfx.clink();
+      squash(gullaRef, 0.15, 0.3, new THREE.Vector3(1, 1, 1));
+    });
+    await wait(0.09);
+  }
+  setTimeout(() => sfx.coin(), 450);
 }
 
 async function tossBowl() {
-  if (state.busy || state.phase !== 'play') return;
+  if (state.busy || state.phase !== 'play' || drag.obj) return;
   state.busy = true;
   sfx.toss();
   const objs = [];
   if (state.working) objs.push(state.working.mesh);
-  if (bowl.userData.items.length) objs.push(bowl);
+  const hadItems = bowl.userData.items.length > 0;
+  if (hadItems) { objs.push(bowl); dropBowl(bowl); }
   const start = objs.map((o) => o.scale.clone());
   await tween(0.3, (k) => objs.forEach((o, i) => { o.scale.copy(start[i]).multiplyScalar(1 - k + 0.001); o.rotation.y += 0.3; }));
   objs.forEach((o) => scene.remove(o));
-  if (objs.includes(bowl)) newBowl(true);
-  state.working = null;
+  if (hadItems) newBowl(true);
+  clearWorking();
   state.busy = false;
   updateTossBtn();
 }
@@ -1077,61 +1176,184 @@ function addCoins(n) {
   for (let i = 0; i < n; i++) {
     const h = coinStack.children.length;
     if (h > 40) break;
-    const coin = mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 16), M(0xffc23d, { metalness: 0.5, roughness: 0.3 }), { parent: coinStack });
+    const coin = mesh(coinGeo, coinMat, { parent: coinStack });
     const col = h % 4;
     coin.position.set((col % 2) * 0.3 - 0.15, 0.02 + Math.floor(h / 4) * 0.045, Math.floor(col / 2) * 0.3 - 0.15);
+    squash(coin, 0.3, 0.3, new THREE.Vector3(1, 1, 1));
   }
 }
 
 /* =========================================================
-   INPUT
+   INPUT — drag & drop (taps still work too)
    ========================================================= */
 const ray = new THREE.Raycaster();
 const ptr = new THREE.Vector2();
 let hovered = null;
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(TOP + 1.3));
+const drag = { obj: null, kind: null, sx: 0, sy: 0, moved: false, fresh: false, goal: new THREE.Vector3(), prev: new THREE.Vector3(), target: null, tap: null };
 
-function findTarget(e) {
+function setRay(e) {
   ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
   ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
   ray.setFromCamera(ptr, camera);
+}
+const inside = (o, root) => { while (o) { if (o === root) return true; o = o.parent; } return false; };
+
+function findTarget(e, exclude = null) {
+  setRay(e);
   const hits = ray.intersectObjects(clickables, true);
   for (const h of hits) {
+    if (exclude && inside(h.object, exclude)) continue;
     let o = h.object;
     while (o) {
-      if (o.userData.station || o.userData.customer) return o;
+      if (o.userData.station || o.userData.customer || o.userData.dragKind) return o;
       o = o.parent;
     }
   }
   return null;
 }
 
-canvas.addEventListener('pointermove', (e) => {
-  if (state.phase !== 'play') return;
-  hovered = findTarget(e);
-  canvas.style.cursor = hovered ? 'pointer' : 'default';
-});
+function dropTarget(e) {
+  for (const el of document.elementsFromPoint(e.clientX, e.clientY)) if (el._customer) return { customer: el._customer };
+  const t = findTarget(e, drag.obj);
+  if (t?.userData.customer) return { customer: t.userData.customer };
+  if (t?.userData.station) return { station: t.userData.station };
+  if (t?.userData.dragKind === 'bowl') return { station: 'bowl' };
+  if (drag.kind !== 'puri') return null;
+  // be forgiving: whatever station the puri is hovering over
+  let best = null, bd = 0.95;
+  for (const [id, st] of Object.entries(stations)) {
+    if (!st.ring || id === 'puris') continue;
+    const d = Math.hypot(drag.obj.position.x - st.group.position.x, drag.obj.position.z - st.group.position.z);
+    if (d < bd) { bd = d; best = { station: id }; }
+  }
+  return best;
+}
+
+function validDrop(t) {
+  if (!t) return false;
+  if (drag.kind === 'bowl') return !!t.customer && t.customer.state === 'wait' && !t.customer.served;
+  const w = state.working;
+  if (!w || !t.station) return false;
+  if (t.station === 'aloo') return w.stage === 'plain';
+  if (t.station.startsWith('pot-')) return w.stage === 'stuffed';
+  if (t.station === 'bowl') return w.stage === 'filled' && bowl.userData.items.length < BOWL_SLOTS.length;
+  return false;
+}
+
+function updateDragGoal(e) {
+  setRay(e);
+  const hit = new THREE.Vector3();
+  if (ray.ray.intersectPlane(dragPlane, hit)) {
+    hit.x = clamp(hit.x, -4.8, 4.8);
+    hit.z = clamp(hit.z, -2.3, 2.2);
+    if (drag.kind === 'bowl') hit.y -= 0.75;
+    drag.goal.copy(hit);
+  }
+}
+
+function startDrag(e, obj, kind) {
+  drag.obj = obj;
+  drag.kind = kind;
+  drag.target = null;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  updateDragGoal(e);
+  drag.prev.copy(obj.position);
+  if (!drag.fresh) sfx.pickup();
+  canvas.style.cursor = 'grabbing';
+}
+
+function endDrag(e) {
+  try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+  drag.obj = null;
+  hovered = null;
+  canvas.style.cursor = 'default';
+  for (const c of state.customers) c.bubble?.classList.remove('target');
+}
+
+let musicStarted = false;
+function wakeAudio() {
+  unlockAudio();
+  if (!musicStarted) { musicStarted = true; startMusic(); }
+}
+document.addEventListener('pointerdown', wakeAudio, true);
 
 canvas.addEventListener('pointerdown', (e) => {
-  ac();
-  if (state.phase !== 'play' || state.busy) return;
+  if (state.phase !== 'play' || state.busy || drag.obj) return;
+  drag.sx = e.clientX; drag.sy = e.clientY;
+  drag.moved = false; drag.fresh = false; drag.tap = null;
   const t = findTarget(e);
   if (!t) return;
-  hovered = t;
-  if (t.userData.customer) return tryServe(t.userData.customer);
+  if (t.userData.customer) { drag.tap = t; return; }
   const id = t.userData.station;
-  const st = stations[id];
-  const bad = (() => {
-    const w = state.working;
-    if (id === 'puris') return !!w;
-    if (id === 'aloo') return !w || w.stage !== 'plain';
-    if (id.startsWith('pot-')) return !w || w.stage !== 'stuffed';
-    if (id === 'bowl') return !w || w.stage !== 'filled';
-  })();
-  if (bad && st) shake(st.group);
-  if (id === 'puris') pickPuri();
-  else if (id === 'aloo') stuffPuri();
-  else if (id.startsWith('pot-')) dipPuri(st.type);
+  const kind = t.userData.dragKind;
+  const w = state.working;
+  if (kind === 'puri' || (id === 'puris' && w)) return startDrag(e, w.mesh, 'puri');
+  if (id === 'puris') {
+    if (bowl.userData.items.length >= BOWL_SLOTS.length) return hint('The bowl is full — serve it!');
+    drag.fresh = true;
+    return startDrag(e, spawnPuri(), 'puri');
+  }
+  if ((kind === 'bowl' || id === 'bowl') && bowl.userData.items.length && !(w && w.stage === 'filled')) return startDrag(e, bowl, 'bowl');
+  drag.tap = t;
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (drag.obj) {
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+    updateDragGoal(e);
+    const t = dropTarget(e);
+    drag.target = t;
+    const ok = validDrop(t);
+    hovered = ok && t.station ? stations[t.station].group : null;
+    for (const c of state.customers) c.bubble?.classList.toggle('target', ok && t.customer === c);
+    return;
+  }
+  if (state.phase !== 'play') return;
+  const t = findTarget(e);
+  hovered = t?.userData.station ? t : null;
+  const grabbable = t && (t.userData.dragKind || t.userData.station === 'puris' || (t.userData.station === 'bowl' && bowl.userData.items.length));
+  canvas.style.cursor = grabbable ? 'grab' : t ? 'pointer' : 'default';
+});
+
+function onUp(e) {
+  if (drag.obj) {
+    const { kind, moved } = drag;
+    const t = moved ? dropTarget(e) : null;
+    const ok = validDrop(t);
+    endDrag(e);
+    if (kind === 'puri') {
+      if (ok) {
+        if (t.station === 'aloo') stuffPuri();
+        else if (t.station.startsWith('pot-')) dipPuri(stations[t.station].type);
+        else dropInBowl();
+      } else {
+        if (moved && t) stepHint();
+        returnPuri();
+      }
+    } else if (ok) {
+      tryServe(t.customer);
+    } else {
+      if (moved) hint('Drop the bowl on a customer!');
+      returnBowl();
+    }
+    return;
+  }
+  const t = drag.tap;
+  drag.tap = null;
+  if (!t || state.busy || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 12) return;
+  if (t.userData.customer) return tryServe(t.userData.customer);
+  const id = t.userData.station || (t.userData.dragKind === 'bowl' ? 'bowl' : null);
+  if (id === 'aloo') stuffPuri();
+  else if (id?.startsWith('pot-')) dipPuri(stations[id].type);
   else if (id === 'bowl') dropInBowl();
+}
+canvas.addEventListener('pointerup', onUp);
+canvas.addEventListener('pointercancel', (e) => {
+  if (!drag.obj) return;
+  const kind = drag.kind;
+  endDrag(e);
+  if (kind === 'puri') returnPuri(); else returnBowl();
 });
 
 /* =========================================================
@@ -1142,11 +1364,11 @@ const tmpV = new THREE.Vector3();
 
 function toScreen(v) {
   tmpV.copy(v).project(camera);
-  return { x: (tmpV.x * 0.5 + 0.5) * window.innerWidth, y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight, behind: tmpV.z > 1 };
+  return { x: (tmpV.x * 0.5 + 0.5) * window.innerWidth, y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight };
 }
 function headScreen(c) {
   const p = c.mesh.position;
-  return toScreen(new THREE.Vector3(p.x, 4.45, p.z));
+  return toScreen(new THREE.Vector3(p.x, c.mesh.userData.headTop, p.z));
 }
 
 function floatText(sp, text, cls) {
@@ -1162,8 +1384,9 @@ function floatText(sp, text, cls) {
 function bumpHud() {
   $('coins').textContent = state.coins;
   $('happy').textContent = state.happy;
-  const el = $('coins').parentElement;
-  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 300 });
+  for (const id of ['coins', 'happy']) {
+    $(id).parentElement.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25) rotate(-4deg)' }, { transform: 'scale(1)' }], { duration: 350, easing: 'ease-out' });
+  }
 }
 
 function updateTossBtn() {
@@ -1173,52 +1396,53 @@ function updateTossBtn() {
 
 function currentStep() {
   const w = state.working;
-  if (!w) return bowl && bowl.userData.items.length ? -1 : 0; // -1 = pick more or serve
+  if (!w) return bowl && bowl.userData.items.length ? -1 : 0; // -1 = add more or serve
   return { plain: 1, stuffed: 2, filled: 3 }[w.stage];
 }
 
-function updateGuides(t) {
+function updateGuides(t, dt) {
   const step = currentStep();
   const hasBowl = bowl && bowl.userData.items.length > 0;
   const active = new Set();
-  if (step === 0 || step === -1) active.add('puris');
-  if (step === 1) active.add('aloo');
-  if (step === 2) TYPES.forEach((ty) => active.add('pot-' + ty));
-  if (step === 3) active.add('bowl');
+  if (drag.kind === 'bowl' && drag.obj) { /* rings off while carrying the bowl */ }
+  else if (step === 0 || step === -1) active.add('puris');
+  else if (step === 1) active.add('aloo');
+  else if (step === 2) TYPES.forEach((ty) => active.add('pot-' + ty));
+  else if (step === 3) active.add('bowl');
   const pulse = 0.55 + Math.sin(t * 6) * 0.35;
   for (const [id, st] of Object.entries(stations)) {
     if (!st.ring) continue;
     st.ring.visible = state.phase === 'play' && active.has(id);
     st.ring.material.opacity = pulse;
-    const s = 1 + Math.sin(t * 6) * 0.04;
-    st.ring.scale.set(s, s, 1);
-    // only show one arrow among the three pots (the middle one) to keep it tidy
-    st.arrow.visible = st.ring.visible && !id.startsWith('pot-');
+    const rs = 1 + Math.sin(t * 6) * 0.04;
+    st.ring.scale.set(rs, rs, 1);
+    st.arrow.visible = st.ring.visible && !id.startsWith('pot-') && !(drag.obj && id === 'puris');
     st.arrow.position.y = st.anchor.y + 0.25 + Math.abs(Math.sin(t * 5)) * 0.25;
     st.arrow.rotation.y = t * 2;
-    // hover bounce
-    const isHover = hovered && hovered.userData.station === id;
-    const target = st.baseScale * (isHover ? 1.06 : 1);
-    st.group.scale.setScalar(st.group.scale.x + (target - st.group.scale.x) * 0.25);
+    // hover bump + jelly wobble
+    st.sq = Math.max(0, (st.sq || 0) - dt * 2.2);
+    st.hv = (st.hv || 0) + (((hovered === st.group) ? 1 : 0) - (st.hv || 0)) * 0.25;
+    const wob = Math.sin((1 - st.sq) * Math.PI * 3) * st.sq * 0.12;
+    const s = st.baseScale * (1 + st.hv * 0.07);
+    st.group.scale.set(s * (1 + wob), s * (1 - wob), s * (1 + wob));
   }
-  // step pills
+  const now = step === -1 ? 4 : step;
   document.querySelectorAll('.step').forEach((el) => {
     const i = +el.dataset.step;
-    const now = step === -1 ? 4 : step;
     el.classList.toggle('now', i === now || (step === -1 && i === 0));
     el.classList.toggle('done', step !== -1 && i < now);
   });
-  // bubble highlight when the bowl has stuff
   for (const c of state.customers) if (c.bubble) c.bubble.classList.toggle('ready', hasBowl && !state.working);
 }
 
 function updateLabels() {
+  const glow = state.phase === 'play' && currentStep() === 2;
   for (const l of potLabels) {
     const s = toScreen(l.pos);
     l.el.style.left = s.x + 'px';
     l.el.style.top = s.y + 'px';
     l.el.style.display = state.phase === 'play' ? '' : 'none';
-    l.el.classList.toggle('glow', state.phase === 'play' && currentStep() === 2);
+    l.el.classList.toggle('glow', glow);
   }
   for (const c of state.customers) {
     if (!c.bubble) continue;
@@ -1232,6 +1456,27 @@ function clockText() {
   const minutes = 17 * 60 + Math.floor((Math.min(state.time, DAY_LENGTH) / DAY_LENGTH) * 4 * 60);
   const h = Math.floor(minutes / 60), mm = minutes % 60;
   return `${((h + 11) % 12) + 1}:${String(mm - (mm % 5)).padStart(2, '0')} PM`;
+}
+
+// little ambient life: rippling pani, bubbles, twinkly lights
+function updateAmbient(t, dt) {
+  TYPES.forEach((ty, i) => {
+    const pot = pots[ty];
+    const s = 1 + Math.sin(t * 2.2 + i * 2) * 0.02;
+    pot.userData.surf.scale.set(s, 1, 2 - s);
+    pot.userData.surf.rotation.y = Math.sin(t * 0.5 + i) * 0.3;
+    if (Math.random() < dt * 0.9) {
+      const a = rand(0, Math.PI * 2), r = rand(0, 0.3);
+      const b = new THREE.Mesh(partGeo, pmat(new THREE.Color(WATER[ty].color).lerp(new THREE.Color(0xffffff), 0.4).getHex()));
+      b.position.set(pot.position.x + Math.cos(a) * r, TOP + 0.86, pot.position.z + Math.sin(a) * r);
+      let popped = false;
+      addFx(b, 0.8, (k, d, o) => {
+        o.scale.setScalar(0.4 + k * 1.1);
+        if (k > 0.95 && !popped) { popped = true; ripple(o.position, WATER[ty].color); }
+      });
+    }
+  });
+  bulbs.forEach((m, i) => (m.emissiveIntensity = 0.55 + 0.45 * Math.sin(t * 2.5 + i * 1.7)));
 }
 
 /* =========================================================
@@ -1248,10 +1493,10 @@ function clearCustomers() {
 }
 
 function startDay() {
-  ac();
+  wakeAudio();
   clearCustomers();
-  if (state.working) scene.remove(state.working.mesh);
-  if (bowl) scene.remove(bowl);
+  if (state.working) { scene.remove(state.working.mesh); clearWorking(); }
+  if (bowl) { scene.remove(bowl); dropBowl(bowl); }
   newBowl(false);
   coinStack.clear();
   Object.assign(state, { phase: 'play', time: 0, coins: 0, happy: 0, wrong: 0, left: 0, nextSpawn: 1.2, busy: false, working: null, closing: false });
@@ -1278,15 +1523,18 @@ function endDay() {
   $('s-happy').textContent = state.happy;
   $('s-wrong').textContent = state.wrong;
   $('s-left').textContent = state.left;
-  const best = +(localStorage.getItem('tapri-best') || 0);
-  if (state.coins > best) localStorage.setItem('tapri-best', state.coins);
+  try {
+    const best = +(localStorage.getItem('tapri-best') || 0);
+    if (state.coins > best) localStorage.setItem('tapri-best', state.coins);
+  } catch { /* ignore */ }
   showBest();
   $('summary').classList.remove('hidden');
-  sfx.bell();
+  sfx.yay();
 }
 
 function showBest() {
-  const best = +(localStorage.getItem('tapri-best') || 0);
+  let best = 0;
+  try { best = +(localStorage.getItem('tapri-best') || 0); } catch { /* ignore */ }
   $('best').textContent = best ? `Best evening: ₹${best}` : '';
 }
 
@@ -1302,14 +1550,13 @@ function updateGame(dt) {
       spawnCustomer();
       const late = state.time / DAY_LENGTH;
       state.nextSpawn = rand(7, 11) - late * 3.5;
-      // let a slow start breathe a bit
       if (state.customers.filter((c) => c.state !== 'leave').length === 0) state.nextSpawn = 1;
     }
   } else if (!state.closing) {
     state.closing = true;
     hint('Closing time! Serve the last customers');
-  } else if (!state.customers.some((c) => c.state !== 'leave') && !state.busy) {
-    if (state.customers.length === 0) endDay();
+  } else if (state.customers.length === 0 && !state.busy && !drag.obj) {
+    endDay();
   }
 }
 
@@ -1323,20 +1570,22 @@ $('home').addEventListener('click', () => {
   $('title').classList.remove('hidden');
   titleCrowd();
 });
-$('mute').addEventListener('click', () => {
-  muted = !muted;
-  $('mute').classList.toggle('off', muted);
-});
+function syncAudioButtons() {
+  $('music').classList.toggle('off', !audioSettings.music);
+  $('sfx').classList.toggle('off', !audioSettings.sfx);
+}
+$('music').addEventListener('click', () => { setMusic(!audioSettings.music); syncAudioButtons(); });
+$('sfx').addEventListener('click', () => { setSfx(!audioSettings.sfx); syncAudioButtons(); sfx.pop(); });
+syncAudioButtons();
 
-/* idle customers wandering behind the title card */
+/* friends hanging around behind the title card */
 function titleCrowd() {
-  for (let i = 0; i < 3; i++) {
-    const m = makeCustomer();
-    const c = { mesh: m, slot: i, order: { namkeen: 1 }, count: 1, patience: 1, patienceMax: 1, state: 'wait', path: [], speed: 4, walkT: Math.random() * 10, mood: 'neutral', served: true };
-    m.position.set(SLOTS[i], 0, CUSTOMER_Z);
-    scene.add(m);
+  const styles = [...STYLES].sort(() => Math.random() - 0.5);
+  SLOTS.forEach((x, i) => {
+    const c = newCustomer(styles[i], x, CUSTOMER_Z, i);
+    c.served = true;
     state.customers.push(c);
-  }
+  });
   setMood(state.customers[1], 'happy');
 }
 
@@ -1350,30 +1599,40 @@ function resize() {
   camera.aspect = aspect;
   camera.fov = aspect < 1 ? 50 : 38;
   const halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const needW = 6.1; // half-width of what must fit
-  camDist = Math.max(11, needW / (halfV * aspect));
+  camDist = Math.max(11, 6.1 / (halfV * aspect));
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
 
 const clock = new THREE.Clock();
+const UP = new THREE.Vector3(0, 1, 0);
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
-  // camera: gentle sway on the title screen
   const sway = state.phase === 'play' ? 0 : Math.sin(t * 0.25) * 0.12;
-  const dir = camDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), sway);
-  camera.position.copy(camTarget).addScaledVector(dir, camDist);
+  camera.position.copy(camTarget).addScaledVector(camDir.clone().applyAxisAngle(UP, sway), camDist);
   camera.lookAt(camTarget);
 
   updateTweens(dt);
-  updateParticles(dt);
+  updateFx(dt);
   updateGame(dt);
   updateCustomers(dt);
-  updateGuides(t);
+  updateGuides(t, dt);
   updateLabels();
-  // working puri bob
-  if (state.working && !state.busy) state.working.mesh.position.y = PURI_REST().y + Math.sin(t * 4) * 0.03;
+  updateAmbient(t, dt);
+
+  if (drag.obj) {
+    // follow the finger with a little lag and swing
+    const o = drag.obj;
+    o.position.lerp(drag.goal, 1 - Math.exp(-dt * 18));
+    const vx = (o.position.x - drag.prev.x) / Math.max(dt, 1e-3);
+    const vz = (o.position.z - drag.prev.z) / Math.max(dt, 1e-3);
+    o.rotation.z += (clamp(-vx * 0.05, -0.5, 0.5) - o.rotation.z) * 0.2;
+    o.rotation.x += (clamp(vz * 0.05, -0.5, 0.5) - o.rotation.x) * 0.2;
+    drag.prev.copy(o.position);
+  } else if (state.working && !state.busy) {
+    state.working.mesh.position.y = PURI_REST().y + Math.sin(t * 4) * 0.03;
+  }
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1385,6 +1644,5 @@ buildCart();
 resize();
 titleCrowd();
 showBest();
-
-window.__tapri = { state, stations, toScreen, THREE, camera };
+window.__tapri = { state, stations, toScreen, THREE, camera, drag, get bowl() { return bowl; } };
 frame();

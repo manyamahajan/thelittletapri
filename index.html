@@ -19,15 +19,18 @@
     <div class="pill coins"><span class="coin-ico">₹</span><b id="coins">0</b></div>
     <div class="pill clock"><span class="clock-ico"></span><b id="clock">5:00 PM</b></div>
     <div class="pill happy"><span>♥</span><b id="happy">0</b></div>
-    <button id="mute" class="pill round" title="Sound on/off">♪</button>
+    <div class="audio">
+    <button id="music" class="pill round" title="Music on/off" aria-label="Music on/off">♫</button>
+    <button id="sfx" class="pill round" title="Sound effects on/off" aria-label="Sound effects on/off"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+    </div>
   </div>
 
   <div id="steps" class="hidden">
-    <div class="step" data-step="0"><i>1</i>Pick a puri</div>
-    <div class="step" data-step="1"><i>2</i>Aloo + chana</div>
-    <div class="step" data-step="2"><i>3</i>Dip in pani</div>
-    <div class="step" data-step="3"><i>4</i>Into the bowl</div>
-    <div class="step" data-step="4"><i>5</i>Serve!</div>
+    <div class="step" data-step="0"><i>1</i>Grab a puri</div>
+    <div class="step" data-step="1"><i>2</i>Drop on aloo</div>
+    <div class="step" data-step="2"><i>3</i>Dunk in pani</div>
+    <div class="step" data-step="3"><i>4</i>Into the dona</div>
+    <div class="step" data-step="4"><i>5</i>Drag to customer</div>
   </div>
 
   <button id="toss" class="hidden">Toss bowl</button>
@@ -47,11 +50,11 @@
       <div class="how">
         <h3>How to serve</h3>
         <ol>
-          <li><span class="dot puri"></span>Tap the <b>puri box</b> to pick a gol gappa</li>
-          <li><span class="dot aloo"></span>Tap the <b>aloo + chana</b> tray to stuff it</li>
-          <li><span class="dot pani"></span>Dip it in <b>namkeen</b>, <b>masala</b> or <b>sweet</b> pani</li>
-          <li><span class="dot bowl"></span>Drop it in the <b>paper bowl</b></li>
-          <li><span class="dot cust"></span>Tap the <b>customer</b> to hand over their order</li>
+          <li><span class="dot puri"></span>Drag a <b>puri</b> out of the glass box</li>
+          <li><span class="dot aloo"></span>Drop it on the <b>aloo + chana</b> to stuff it</li>
+          <li><span class="dot pani"></span>Dunk it in <b>namkeen</b>, <b>masala</b> or <b>sweet</b> pani</li>
+          <li><span class="dot bowl"></span>Drop it into the silver <b>dona</b></li>
+          <li><span class="dot cust"></span>Drag the dona to the <b>customer</b> and watch them munch!</li>
         </ol>
       </div>
       <div class="best" id="best"></div>

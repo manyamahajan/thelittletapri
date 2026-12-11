@@ -87,6 +87,7 @@ html, body {
 .bubble .patience { height: 7px; border-radius: 9px; background: #f1e4d4; margin-top: 6px; overflow: hidden; }
 .bubble .patience i { display: block; height: 100%; width: 100%; border-radius: 9px; background: #6cc04a; transition: background .3s; }
 .bubble.ready { box-shadow: 0 0 0 4px var(--saffron), 0 5px 0 rgba(90, 55, 38, .18); animation: wiggle 1s infinite; }
+.bubble.target { box-shadow: 0 0 0 5px #ff6f91, 0 5px 0 rgba(90, 55, 38, .18); transform: translate(-50%, -100%) scale(1.1); animation: none; }
 .bubble.done { animation: pop-out .3s forwards; }
 
 @keyframes pop-in { from { transform: translate(-50%, -100%) scale(.2); opacity: 0; } }
@@ -119,9 +120,10 @@ html, body {
 
 /* ---------- HUD ---------- */
 #hud {
-  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 10px; z-index: 5;
+  position: fixed; top: 12px; left: 12px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 5;
 }
+#hud .audio { display: flex; gap: 8px; }
 .pill {
   display: flex; align-items: center; gap: 8px;
   background: var(--cream);
@@ -145,8 +147,9 @@ html, body {
 .clock-ico::before, .clock-ico::after { content: ''; position: absolute; left: 50%; bottom: 50%; width: 3px; background: #fff; border-radius: 2px; transform-origin: bottom center; }
 .clock-ico::before { height: 9px; margin-left: -1.5px; }
 .clock-ico::after { height: 7px; margin-left: -1.5px; transform: rotate(100deg); }
-.pill.round { padding: 4px 12px 2px; cursor: pointer; font-weight: 800; }
-.pill.round.off { opacity: .5; text-decoration: line-through; }
+.pill.round { padding: 4px 12px 2px; cursor: pointer; font-weight: 800; min-width: 44px; min-height: 40px; justify-content: center; }
+.pill.round.off { opacity: .45; position: relative; }
+.pill.round.off::after { content: ''; position: absolute; left: 22%; right: 22%; top: 50%; height: 3px; background: var(--red); border-radius: 2px; transform: rotate(-35deg); }
 .clock.late b { color: var(--red); }
 
 #steps {
@@ -260,7 +263,7 @@ html, body {
 .dot.puri { background: #e9a94b; }
 .dot.aloo { background: #f0cd5a; }
 .dot.pani { background: linear-gradient(90deg, var(--namkeen) 33%, var(--masala) 33% 66%, var(--sweet) 66%); }
-.dot.bowl { background: #f3dcae; }
+.dot.bowl { background: linear-gradient(135deg, #f4f6f8, #b9c3cc); }
 .dot.cust { background: #ff6f91; }
 .best { margin-top: 10px; font-weight: 700; color: #a07a62; font-size: 14px; min-height: 1em; }
 

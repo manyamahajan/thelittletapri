@@ -4,13 +4,15 @@ A cutesy 3D Indian street-food stall game. You run a gol gappa tapri: customers 
 
 ## How to play
 
-1. Tap the **puri box** to pick a gol gappa.
-2. Tap the **aloo + chana** tray to stuff it.
-3. Dip it in **Namkeen**, **Masala** or **Sweet** pani, whichever the customer asked for.
-4. Drop it into the **paper bowl** (dona).
-5. Once the bowl matches the order, tap the **customer** (or their speech bubble) to serve.
+Everything is drag and drop (tapping works too):
 
-Correct orders earn ₹5 per gol gappa plus a tip for quick service. Customers who wait too long walk away. Made a mistake? Use **Toss bowl**. Each evening runs from 5 PM to 9 PM.
+1. Drag a **puri** out of the glass box.
+2. Drop it on the **aloo + chana** tray to stuff it.
+3. Dunk it in the **Namkeen**, **Masala** or **Sweet** pani matka the customer asked for.
+4. Drop it into the silver **dona** (paper bowl).
+5. Once the dona matches the order, drag it onto the **customer** (or their speech bubble). They'll munch each gol gappa, throw hearts and pay up.
+
+Correct orders earn ₹5 per gol gappa plus a tip for quick service. Customers who wait too long huff off. Made a mistake? Use **Toss bowl**. Each evening runs from 5 PM to 9 PM. Music and sound effects can be switched off separately from the top bar.
 
 ## Running it
 
@@ -26,5 +28,8 @@ Then open http://localhost:8000. three.js is in `vendor/`, so the game works off
 
 - `index.html`: page structure, title screen, HUD and end-of-day screen
 - `style.css`: UI styling
-- `game.js`: 3D scene, customers, game logic and sound effects (WebAudio, no audio files)
-- `vendor/`: three.js r170 and its `RoundedBoxGeometry` helper
+- `game.js`: 3D scene, stall, drag and drop, game logic and animations
+- `characters.js`: the chibi customers and their expressions
+- `audio.js`: sound effects and the santoor + tabla background tune (all synthesised with WebAudio, no audio files)
+- `util.js`: small shared helpers
+- `vendor/`: three.js r170 plus its `RoundedBoxGeometry` and `RoomEnvironment` helpers
