@@ -1095,7 +1095,7 @@ function updateCustomers(dt) {
       }
       // blink
       const blink = (c.walkT % 3.3) < 0.12 ? 0.12 : 1;
-      p.eyes.forEach((e) => (e.scale.y = blink));
+      p.eyes.forEach((e) => e.scale.set(1, blink, blink));
       // title-screen friends wave every now and then
       if (state.phase === 'title' && c.waveT <= 0 && Math.random() < dt * 0.25) c.waveT = 1.4;
       if (state.phase === 'play' && !c.served && !c.eating) {
