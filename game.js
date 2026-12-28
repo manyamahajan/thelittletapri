@@ -55,13 +55,13 @@ let camDist = 11;
 
 scene.add(new THREE.HemisphereLight(0xfff1e0, 0xb0705a, 0.75));
 const sun = new THREE.DirectionalLight(0xffecca, 2.6);
-sun.position.set(-9, 11, 5.5);
+sun.position.set(-4.5, 14, 4.5); // high, so shadows stay short
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
-sun.shadow.radius = 4;
+sun.shadow.radius = 1.4;
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0xffe0d0, 0.45);
 rim.position.set(6, 6, -10);
@@ -70,12 +70,12 @@ scene.add(rim);
 // soft dark smudges where props touch the counter
 const contactTex = canvasTexture(128, 128, (g) => {
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(74,56,48,.8)'); gr.addColorStop(0.6, 'rgba(74,56,48,.5)'); gr.addColorStop(1, 'rgba(74,56,48,0)');
+  gr.addColorStop(0, 'rgba(74,56,48,.8)'); gr.addColorStop(0.8, 'rgba(74,56,48,.6)'); gr.addColorStop(1, 'rgba(74,56,48,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
 });
 const contactMat = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.9, depthWrite: false });
 const contact = (x, z, w, d = w) =>
-  mesh(new THREE.PlaneGeometry(w, d), contactMat, { pos: [x, 2.143, z], rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+  mesh(new THREE.PlaneGeometry(w * 0.85, d * 0.85), contactMat, { pos: [x, 2.143, z], rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
 const glowTex = canvasTexture(64, 64, (g) => {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.3, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -416,17 +416,17 @@ function buildCart() {
   }
   // canopy with scallops
   const cy = TOP + 5.6;
-  mesh(rbox(10.6, 0.22, 4.9, 0.08), MAT.red, { pos: [0, cy, 0] });
+  mesh(rbox(10.6, 0.22, 4.9, 0.08), MAT.red, { pos: [0, cy, 0], cast: false }); // no shadow, or it would dim the counter
   const sign = canvasTexture(1024, 112, (g, w, h) => {
     g.fillStyle = '#e8553f'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#ffd23f';
     for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(14 + i * 26, 12, 5, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(14 + i * 26, h - 12, 5, 0, Math.PI * 2); g.fill(); }
   });
   const signMat = new THREE.MeshStandardMaterial({ map: sign, roughness: 0.7 });
-  const valance = mesh(rbox(10.6, 0.62, 0.12, 0.04), [MAT.red, MAT.red, MAT.red, MAT.red, signMat, MAT.red], { pos: [0, cy - 0.38, 2.45] });
+  const valance = mesh(rbox(10.6, 0.62, 0.12, 0.04), [MAT.red, MAT.red, MAT.red, MAT.red, signMat, MAT.red], { pos: [0, cy - 0.38, 2.45], cast: false });
   valance.rotation.x = -0.35; // tilt the sign toward the vendor
   stations.__sign = { valance, signTex: sign };
-  mesh(rbox(10.6, 0.62, 0.12, 0.04), MAT.red, { pos: [0, cy - 0.38, -2.45] });
+  mesh(rbox(10.6, 0.62, 0.12, 0.04), MAT.red, { pos: [0, cy - 0.38, -2.45], cast: false });
   const sc = new THREE.SphereGeometry(0.265, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
   for (let i = 0; i < 20; i++) {
     const xx = -5.035 + i * 0.53;
