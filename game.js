@@ -62,6 +62,7 @@ Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, n
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 sun.shadow.radius = 1.4;
+sun.shadow.intensity = 0.4; // light, gentle shadows
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0xffe0d0, 0.45);
 rim.position.set(6, 6, -10);
@@ -73,7 +74,7 @@ const contactTex = canvasTexture(128, 128, (g) => {
   gr.addColorStop(0, 'rgba(74,56,48,.8)'); gr.addColorStop(0.8, 'rgba(74,56,48,.6)'); gr.addColorStop(1, 'rgba(74,56,48,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
 });
-const contactMat = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.9, depthWrite: false });
+const contactMat = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.38, depthWrite: false });
 const contact = (x, z, w, d = w) =>
   mesh(new THREE.PlaneGeometry(w * 0.85, d * 0.85), contactMat, { pos: [x, 2.143, z], rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
 const glowTex = canvasTexture(64, 64, (g) => {
