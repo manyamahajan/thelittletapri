@@ -45,27 +45,11 @@ const oval = (g, x, y, rx, ry, fill, rot = 0) => { g.fillStyle = fill; g.beginPa
 const stroke = (g, col, w, path) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); path(g); g.stroke(); };
 const INK = '#3a1f18';
 
-// side: -1 / 1, so lashes flick outward
-const eyeArt = (side, lashes) => paint(256, 256, (g) => {
-  if (side < 0) { g.translate(256, 0); g.scale(-1, 1); }
-  oval(g, 124, 134, 62, 84, INK);
-  // warm brown glow in the lower half
-  g.save(); g.beginPath(); g.ellipse(124, 134, 54, 76, 0, 0, Math.PI * 2); g.clip();
-  const gr = g.createLinearGradient(0, 110, 0, 212);
-  gr.addColorStop(0, 'rgba(150,84,48,0)'); gr.addColorStop(1, 'rgba(176,104,60,1)');
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-  oval(g, 124, 130, 30, 42, 'rgba(38,18,14,.85)');
-  g.restore();
-  if (lashes) {
-    stroke(g, INK, 13, (k) => { k.moveTo(66, 88); k.quadraticCurveTo(118, 22, 184, 84); k.quadraticCurveTo(200, 92, 222, 78); });
-    stroke(g, INK, 9, (k) => { k.moveTo(186, 104); k.quadraticCurveTo(204, 112, 220, 104); });
-  }
-  // sparkles sit on the same side in both eyes
-  const f = side < 0 ? 248 : 0, sx = (x) => Math.abs(f - x);
-  oval(g, sx(104), 98, 21, 25, '#fff');
-  oval(g, sx(146), 170, 10, 11, 'rgba(255,255,255,.85)');
+// simple eyes: a dark oval with one small sparkle
+const eyeArt = paint(256, 256, (g) => {
+  oval(g, 128, 128, 44, 62, '#2e1a15');
+  oval(g, 113, 102, 14, 17, '#fff');
 });
-const EYES = { plain: [eyeArt(-1, false), eyeArt(1, false)], lashes: [eyeArt(-1, true), eyeArt(1, true)] };
 const eyeSmile = paint(256, 256, (g) => stroke(g, INK, 20, (k) => { k.moveTo(58, 158); k.quadraticCurveTo(128, 62, 198, 158); }));
 const blushMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTexture(128, 128, (g) => {
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 62);
@@ -120,11 +104,10 @@ export function makeCustomer(style = pick(STYLES)) {
   mesh(headGeo, skin, { parent: head });
   for (const sx of [-1, 1]) mesh(new THREE.SphereGeometry(0.15, 10, 8), skin, { pos: [sx * 0.8, -0.08, 0], scale: [0.55, 1, 0.9], parent: head });
 
-  // big glossy eyes, and a smiley closed pair for happy moments
-  const art = ['puffs', 'aunty', 'student'].includes(style) ? EYES.lashes : EYES.plain;
-  const eyes = [-1, 1].map((sx, i) => {
+  // simple dot eyes, and a smiley closed pair for happy moments
+  const eyes = [-1, 1].map((sx) => {
     const e = new THREE.Group();
-    const open = lone(eyeGeo, art[i]), shut = lone(eyeGeo, eyeSmile);
+    const open = lone(eyeGeo, eyeArt), shut = lone(eyeGeo, eyeSmile);
     e.add(open, shut);
     e.userData = { open, shut };
     return onFace(head, e, sx * 0.4, 0.03, 0.008);
