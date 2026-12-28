@@ -1047,8 +1047,8 @@ function updateCustomers(dt) {
       const sipping = ph < 0.75 && c.state === 'wait';
       if (sipping && !c.sipping && state.phase === 'play') sfx.slurp();
       c.sipping = sipping;
-      lerpTo(holdArm.rotation, 'x', sipping ? -2.45 : -1.5, 0.15);
-      lerpTo(holdArm.rotation, 'z', sipping ? -0.25 : 0.15, 0.15);
+      lerpTo(holdArm.rotation, 'x', sipping ? -1.95 : -1.5, 0.15);
+      lerpTo(holdArm.rotation, 'z', sipping ? -0.5 : 0.05, 0.15);
     }
     if (c.state === 'walk' || c.state === 'leave') {
       const target = c.path[0];
@@ -1083,6 +1083,7 @@ function updateCustomers(dt) {
       const sq = 1 + Math.cos(ph * 2) * 0.04;
       p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
       p.armL.rotation.x = Math.sin(ph) * 0.7;
+      p.legs[0].rotation.x = -Math.sin(ph) * 0.25; p.legs[1].rotation.x = Math.sin(ph) * 0.25;
       if (!holdArm) p.armR.rotation.x = -Math.sin(ph) * 0.7;
       if (c.waveT > 0 && c.state === 'leave') {
         c.waveT -= dt;
@@ -1095,6 +1096,7 @@ function updateCustomers(dt) {
         m.rotation.y += diff * Math.min(1, dt * 8);
       }
       p.body.rotation.z *= 0.85;
+      p.legs.forEach((l) => (l.rotation.x *= 0.85));
       p.armL.rotation.x *= 0.85;
       if (!holdArm) p.armR.rotation.x *= 0.85;
       const br = Math.sin(c.walkT * 2.4) * 0.018;
@@ -1105,8 +1107,8 @@ function updateCustomers(dt) {
       if (c.waveT > 0) {
         c.waveT -= dt;
         lerpTo(waveArm.rotation, 'z', waveSide * (2.5 + Math.sin(c.walkT * 14) * 0.35), 0.3);
-      } else lerpTo(waveArm.rotation, 'z', waveSide * 0.35, 0.15);
-      if (!c.cup) lerpTo(p.armL.rotation, 'z', -0.35, 0.15);
+      } else lerpTo(waveArm.rotation, 'z', waveSide * 0.14, 0.15);
+      if (!c.cup) lerpTo(p.armL.rotation, 'z', -0.14, 0.15);
       // watch the food being made
       if (!c.served && !c.eating) {
         let yaw = 0, pitch = 0;
@@ -1434,11 +1436,9 @@ async function eatGolgappas(c, b) {
     setMood(c, 'neutral');
     await tween(0.34, (k) => {
       const w = Math.abs(Math.sin(k * Math.PI * 3));
-      p.cheeks.forEach((ch) => ch.scale.set(1.2 * (1 + w * 0.5), 0.8 * (1 + w * 0.5), 1));
       p.head.scale.set(1 + w * 0.05, 1 - w * 0.04, 1);
     }, linear);
     p.head.scale.set(1, 1, 1);
-    p.cheeks.forEach((ch) => ch.scale.set(1.2, 0.8, 1));
   }
   tween(0.3, (k) => b.scale.setScalar(1.25 * (1 - k) + 0.001)).then(() => scene.remove(b));
   c.eating = false;
@@ -1639,11 +1639,12 @@ async function serveChai(c) {
   c.gotChai = true; // reserve straight away so nothing else is handed over mid-flight
   sfx.whoosh();
   const arm = c.mesh.userData.parts.armR;
-  arm.rotation.set(-1.5, 0, 0.15);
+  arm.rotation.set(-1.5, 0, 0.05);
+  const handY = arm.userData.handY;
   c.mesh.updateMatrixWorld(true);
-  await moveArc(cup, arm.localToWorld(new THREE.Vector3(0, -0.62, 0)), 0.45, 0.8);
+  await moveArc(cup, arm.localToWorld(new THREE.Vector3(0, handY, 0)), 0.45, 0.8);
   arm.attach(cup);
-  cup.position.set(0, -0.64, 0);
+  cup.position.set(0, handY - 0.02, 0);
   cup.rotation.set(1.5, 0, 0);
   c.cup = cup;
   c.sipClock = 1.2;
