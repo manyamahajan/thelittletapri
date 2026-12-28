@@ -1047,8 +1047,10 @@ function updateCustomers(dt) {
       const sipping = ph < 0.75 && c.state === 'wait';
       if (sipping && !c.sipping && state.phase === 'play') sfx.slurp();
       c.sipping = sipping;
-      lerpTo(holdArm.rotation, 'x', sipping ? -1.95 : -1.5, 0.15);
-      lerpTo(holdArm.rotation, 'z', sipping ? -0.5 : 0.05, 0.15);
+      lerpTo(holdArm.rotation, 'x', sipping ? -0.7 : -0.3, 0.15);
+      lerpTo(holdArm.userData.fore.rotation, 'x', sipping ? -1.8 : -2, 0.15);
+      lerpTo(holdArm.userData.fore.rotation, 'z', sipping ? -0.4 : 0, 0.15);
+      lerpTo(holdArm.rotation, 'z', sipping ? -0.45 : 0.05, 0.15);
     }
     if (c.state === 'walk' || c.state === 'leave') {
       const target = c.path[0];
@@ -1639,13 +1641,14 @@ async function serveChai(c) {
   c.gotChai = true; // reserve straight away so nothing else is handed over mid-flight
   sfx.whoosh();
   const arm = c.mesh.userData.parts.armR;
-  arm.rotation.set(-1.5, 0, 0.05);
-  const handY = arm.userData.handY;
+  arm.rotation.set(-0.3, 0, 0.05);
+  const { fore, handY } = arm.userData;
+  fore.rotation.x = -2;
   c.mesh.updateMatrixWorld(true);
-  await moveArc(cup, arm.localToWorld(new THREE.Vector3(0, handY, 0)), 0.45, 0.8);
-  arm.attach(cup);
+  await moveArc(cup, fore.localToWorld(new THREE.Vector3(0, handY, 0)), 0.45, 0.8);
+  fore.attach(cup);
   cup.position.set(0, handY - 0.02, 0);
-  cup.rotation.set(1.5, 0, 0);
+  cup.rotation.set(2.3, 0, 0);
   c.cup = cup;
   c.sipClock = 1.2;
   sfx.clay();
