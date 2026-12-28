@@ -108,7 +108,7 @@ const sleeveGeo = lathe([[0.001, 0.12], [0.09, 0.1], [0.155, 0.02], [0.175, -0.1
 const upperGeo = lathe([[0.1, -0.1], [0.125, -0.4], [0.12, -0.62], [0.08, -0.7], [0.001, -0.73]]);
 const foreGeo = lathe([[0.001, 0.11], [0.08, 0.09], [0.12, 0], [0.122, -0.3], [0.132, -0.5], [0.135, -0.56], [0.09, -0.59]]);
 const legGeo = lathe([[0.19, 1.75], [0.215, 1.5], [0.195, 1.0], [0.215, 0.5], [0.24, 0.17], [0.2, 0.14]]);
-const ELBOW = -0.62, HAND_Y = -0.7, REST_BEND = -0.12;
+const ELBOW = -0.62, HAND_Y = -0.7, REST_BEND = -0.12, HIP = 1.55;
 
 const BROW_Y = 0.02;
 export function makeCustomer(style = pick(STYLES)) {
@@ -129,15 +129,18 @@ export function makeCustomer(style = pick(STYLES)) {
   // --- trousers and sneakers ---
   const shoe = kurta ? accent : matte(pick([0xf47b2a, 0x3f6fb5, 0xd9503f, 0x2f9c95]));
   const legs = [-1, 1].map((sx) => {
+    const hip = new THREE.Group(); // legs swing from the hip
+    hip.position.set(sx * 0.21, HIP, 0);
     const l = new THREE.Group();
-    l.position.set(sx * 0.21, 0, 0);
+    l.position.y = -HIP;
+    hip.add(l);
     mesh(legGeo, pants, { parent: l });
     mesh(rbox(0.36, 0.09, 0.66, 0.045), white, { pos: [0, 0.045, 0.12], parent: l });
     mesh(new THREE.SphereGeometry(0.18, 20, 14), shoe, { pos: [0, 0.1, 0.14], scale: [0.95, 0.85, 1.65], parent: l });
     mesh(new THREE.SphereGeometry(0.12, 16, 10), white, { pos: [0, 0.09, 0.35], scale: [1.25, 0.65, 0.85], parent: l });
     for (let i = 0; i < 3; i++) mesh(new THREE.CapsuleGeometry(0.014, 0.13, 4, 8), white, { pos: [0, 0.235 - i * 0.022, 0.16 + i * 0.075], rot: [0, 0, Math.PI / 2], parent: l, cast: false });
-    body.add(l);
-    return l;
+    body.add(hip);
+    return hip;
   });
 
   // --- top ---

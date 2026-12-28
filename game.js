@@ -1078,19 +1078,23 @@ function updateCustomers(dt) {
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));
         m.rotation.y += diff * Math.min(1, dt * 10);
       }
-      // happy little hop-waddle
-      const ph = c.walkT * 9;
-      p.body.position.y = Math.abs(Math.sin(ph)) * 0.22;
-      p.body.rotation.z = Math.sin(ph) * 0.1;
-      const sq = 1 + Math.cos(ph * 2) * 0.04;
-      p.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-      p.armL.rotation.x = Math.sin(ph) * 0.7;
-      p.legs[0].rotation.x = -Math.sin(ph) * 0.25; p.legs[1].rotation.x = Math.sin(ph) * 0.25;
-      if (!holdArm) p.armR.rotation.x = -Math.sin(ph) * 0.7;
-      if (c.waveT > 0 && c.state === 'leave') {
-        c.waveT -= dt;
-        lerpTo(waveArm.rotation, 'z', waveSide * (2.5 + Math.sin(c.walkT * 14) * 0.35), 0.3);
+      // an easy walk: legs from the hips, opposite arms, a small rise with each step
+      const ph = c.walkT * 9, sw = Math.sin(ph);
+      p.body.position.y = Math.abs(Math.cos(ph)) * 0.05;
+      p.body.rotation.z = sw * 0.02;
+      p.body.scale.set(1, 1, 1);
+      p.legs[0].rotation.x = -sw * 0.4;
+      p.legs[1].rotation.x = sw * 0.4;
+      lerpTo(p.armL.rotation, 'x', sw * 0.35, 0.4);
+      lerpTo(p.armL.rotation, 'z', -0.12, 0.2);
+      lerpTo(p.armL.userData.fore.rotation, 'z', 0, 0.2);
+      if (!holdArm) {
+        lerpTo(p.armR.rotation, 'x', -sw * 0.35, 0.4);
+        lerpTo(p.armR.rotation, 'z', 0.12, 0.2);
+        lerpTo(p.armR.userData.fore.rotation, 'z', 0, 0.2);
       }
+      lerpTo(p.head.rotation, 'x', 0, 0.1);
+      lerpTo(p.head.rotation, 'z', 0, 0.1);
       p.head.rotation.y *= 0.9;
     } else if (c.state === 'wait') {
       if (!c.spin) {
@@ -1101,15 +1105,19 @@ function updateCustomers(dt) {
       p.legs.forEach((l) => (l.rotation.x *= 0.85));
       p.armL.rotation.x *= 0.85;
       if (!holdArm) p.armR.rotation.x *= 0.85;
-      const br = Math.sin(c.walkT * 2.4) * 0.018;
+      const br = Math.sin(c.walkT * 2.4) * 0.006;
       p.body.scale.set(1 + br, 1 - br, 1 + br);
-      if (c.mood === 'happy') p.body.position.y = Math.abs(Math.sin(c.walkT * 10)) * 0.3;
+      if (c.mood === 'happy') p.body.position.y = Math.abs(Math.sin(c.walkT * 8)) * 0.08;
       else p.body.position.y += (0 - p.body.position.y) * 0.3;
       // waving
       if (c.waveT > 0) {
         c.waveT -= dt;
-        lerpTo(waveArm.rotation, 'z', waveSide * (2.5 + Math.sin(c.walkT * 14) * 0.35), 0.3);
-      } else lerpTo(waveArm.rotation, 'z', waveSide * 0.14, 0.15);
+        lerpTo(waveArm.rotation, 'z', waveSide * 1.75, 0.2);
+        lerpTo(waveArm.userData.fore.rotation, 'z', waveSide * (0.95 + Math.sin(c.walkT * 11) * 0.35), 0.3);
+      } else {
+        lerpTo(waveArm.rotation, 'z', waveSide * 0.14, 0.15);
+        lerpTo(waveArm.userData.fore.rotation, 'z', 0, 0.2);
+      }
       if (!c.cup) lerpTo(p.armL.rotation, 'z', -0.14, 0.15);
       // watch the food being made
       if (!c.served && !c.eating) {
@@ -1498,8 +1506,8 @@ async function finishCustomer(c) {
   c.spin = true;
   tween(0.65, (k) => { c.mesh.position.y = Math.sin(k * Math.PI) * 0.9; c.mesh.rotation.y = k * Math.PI * 2; })
     .then(() => { c.mesh.position.y = 0; c.mesh.rotation.y = 0; c.spin = false; });
-  await wait(1.2);
-  c.waveT = 2.5;
+  c.waveT = 1.4; // wave goodbye first, then walk off
+  await wait(1.4);
   customerLeave(c, 'happy');
 }
 
