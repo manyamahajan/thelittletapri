@@ -39,6 +39,7 @@ Then open http://localhost:8000. three.js is in `vendor/`, so the game works off
 - `index.html`: page structure, title screen, HUD and end-of-day screen
 - `style.css`: UI styling
 - `game.js`: 3D scene, stall, drag and drop, game logic and animations
+- `look.js`: shadows in the corners, glow, sunbeams with dust and colour grading (lowers its quality by itself on slow devices)
 - `characters.js`: the chibi customers and their expressions
 - `audio.js`: sound effects and the santoor + tabla background tune (all synthesised with WebAudio, no audio files)
 - `util.js`: small shared helpers
