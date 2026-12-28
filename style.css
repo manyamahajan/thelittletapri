@@ -164,6 +164,7 @@ html, body {
 #steps {
   position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
   display: flex; gap: 6px; z-index: 5;
+  pointer-events: none; /* just a guide: touches reach the stall behind it */
 }
 .step {
   display: flex; align-items: center; gap: 6px;
@@ -186,6 +187,7 @@ html, body {
 #chai-steps {
   position: fixed; right: 16px; bottom: 64px; z-index: 5;
   display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+  pointer-events: none; /* just a guide: touches reach the stall behind it */
 }
 #chai-steps .step.now { background: #8a5a36; }
 #chai-steps .step.now i { color: #8a5a36; }

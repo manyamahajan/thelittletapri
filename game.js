@@ -2062,7 +2062,7 @@ function updateLabels() {
     if (!c.bubble) continue;
     const s = headScreen(c);
     c.bubble.style.left = s.x + 'px';
-    c.bubble.style.top = s.y + 'px';
+    c.bubble.style.top = Math.max(s.y, c.bubble.offsetHeight + 6) + 'px'; // keep tall orders fully on screen
   }
 }
 
