@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { M, rbox, mesh, canvasTexture, ctx, rand, randi, pick, clamp, heartGeometry } from './util.js';
+import { M, gloss, rbox, mesh, canvasTexture, ctx, rand, randi, pick, clamp, heartGeometry } from './util.js';
 import { makeCustomer, setFace, STYLES } from './characters.js';
 import { sfx, startMusic, unlockAudio, settings as audioSettings, setSfx, setMusic } from './audio.js';
 
@@ -33,7 +33,7 @@ const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // honours shadow.radius, for soft edges
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -46,16 +46,16 @@ scene.fog = new THREE.Fog(SKY, 20, 42);
 // soft studio reflections so steel and foil look shiny
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.45;
+scene.environmentIntensity = 0.4;
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 const camTarget = new THREE.Vector3(0, 2.6, -0.8);
 const camDir = new THREE.Vector3(0, 0.74, 1).normalize();
 let camDist = 11;
 
-scene.add(new THREE.HemisphereLight(0xfff4e2, 0xc48e6a, 1.15));
-const sun = new THREE.DirectionalLight(0xfff0d6, 2.2);
-sun.position.set(-7, 13, 8);
+scene.add(new THREE.HemisphereLight(0xfff1e0, 0xb0705a, 0.75));
+const sun = new THREE.DirectionalLight(0xffecca, 2.6);
+sun.position.set(-9, 11, 5.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 40 });
@@ -63,32 +63,47 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 sun.shadow.radius = 4;
 scene.add(sun);
-const rim = new THREE.DirectionalLight(0xffc2e0, 0.6);
+const rim = new THREE.DirectionalLight(0xffe0d0, 0.45);
 rim.position.set(6, 6, -10);
 scene.add(rim);
+
+// soft dark smudges where props touch the counter
+const contactTex = canvasTexture(128, 128, (g) => {
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(74,56,48,.8)'); gr.addColorStop(0.6, 'rgba(74,56,48,.5)'); gr.addColorStop(1, 'rgba(74,56,48,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+});
+const contactMat = new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.9, depthWrite: false });
+const contact = (x, z, w, d = w) =>
+  mesh(new THREE.PlaneGeometry(w, d), contactMat, { pos: [x, 2.143, z], rot: [-Math.PI / 2, 0, 0], cast: false, receive: false });
+const glowTex = canvasTexture(64, 64, (g) => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.3, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
 
 // shared materials
 const MAT = {
   steel: M(0xc8d4de, { roughness: 0.3, metalness: 0.5 }),
-  steelLight: M(0xe6edf3, { roughness: 0.28, metalness: 0.4 }),
+  steelLight: M(0xdde3e8, { roughness: 0.28, metalness: 0.4 }),
   steelDark: M(0x8e9daa, { roughness: 0.35, metalness: 0.5 }),
-  red: M(0xe8553f),
+  red: gloss(0xe8553f, 0.45),
   redDark: M(0xb93a2a),
-  yellow: M(0xffc23d),
+  yellow: gloss(0xffc23d, 0.6),
   white: M(0xfffaf2),
-  wood: M(0xc98a52),
+  wood: gloss(0xc98a52, 0.4),
   woodDark: M(0x8a5a36),
-  clay: M(0xc9673f, { roughness: 0.85 }),
+  clay: gloss(0xc9673f, 0.35, 0.7),
   clayDark: M(0x9c4a2a, { roughness: 0.9 }),
-  puri: M(0xeaa64a, { roughness: 0.55 }),
+  puri: gloss(0xeaa64a, 0.7, 0.5),
   puriIn: M(0xc77f2c, { roughness: 0.8, side: THREE.BackSide }),
-  aloo: M(0xf2cd5c, { roughness: 0.8 }),
-  chana: M(0xc7863d, { roughness: 0.6 }),
+  aloo: gloss(0xf2cd5c, 0.4, 0.7),
+  chana: gloss(0xc7863d, 0.7, 0.5),
   dhaniya: M(0x4caf50),
   black: M(0x2b1d16, { roughness: 0.3 }),
   glass: new THREE.MeshStandardMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, depthWrite: false }),
-  leaf: M(0x5dbb63),
-  leafDark: M(0x3f9a4c),
+  leaf: gloss(0x5dbb63, 0.35),
+  leafDark: gloss(0x3f9a4c, 0.35),
 };
 
 /* ---------------- tweens ---------------- */
@@ -373,6 +388,12 @@ function buildCart() {
   mesh(rbox(9.4, 1.85, 3.6, 0.2), MAT.steel, { pos: [0, 1.15, 0] });
   // countertop
   mesh(rbox(9.9, 0.16, 4.1, 0.07), MAT.steelLight, { pos: [0, TOP - 0.08, 0] });
+  contact(-3.3, -0.05, 2.8, 2.4); contact(-1.25, 0.05, 2.4, 1.95);
+  for (const px of [0.1, 1.5, 2.9]) contact(px, -0.4, 1.8);
+  for (const px of [0.8, 2.2]) contact(px, 0.45, 1.1);
+  for (const p of PLATES) contact(p.x, p.z, 1.25);
+  contact(-2.5, 1.35, 1.4); contact(BOWL_POS.x, BOWL_POS.z, 1.35); contact(-4.15, 1.35, 1.4, 1.15);
+  contact(KETTLE_POS.x, KETTLE_POS.z, 1.7, 1.5); contact(KULHAD_POS.x, KULHAD_POS.z, 0.85); contact(CHAI_SPOT.x, CHAI_SPOT.z, 0.95);
   // front red band with dots (vendor side)
   mesh(rbox(9.5, 0.55, 0.12, 0.05), MAT.red, { pos: [0, 1.65, 1.82] });
   for (let i = 0; i < 19; i++) mesh(new THREE.SphereGeometry(0.06, 8, 6), MAT.yellow, { pos: [-4.5 + i * 0.5, 1.65, 1.89], cast: false });
@@ -420,7 +441,10 @@ function buildCart() {
     const c = bulbCols[i % 4];
     const bm = M(c, { emissive: c, emissiveIntensity: 0.9 });
     bulbs.push(bm);
-    mesh(new THREE.SphereGeometry(0.075, 10, 8), bm, { pos: [xx, yy, 2.4], cast: false });
+    mesh(new THREE.SphereGeometry(0.075, 14, 10), bm, { pos: [xx, yy, 2.4], cast: false });
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, opacity: 0.55, depthWrite: false }));
+    glow.position.set(xx, yy, 2.42); glow.scale.setScalar(0.42);
+    scene.add(glow);
   }
 
   buildPuriBox();
@@ -464,7 +488,7 @@ const KULHAD_SCALE = new THREE.Vector3(1.45, 1.45, 1.45);
 let kettle, spoutTip;
 const flames = [];
 const chaiMat = M(0xb9773f, { roughness: 0.35, emissive: 0x6b3a14, emissiveIntensity: 0.15 });
-const clayCupMat = M(0xb85a32, { roughness: 0.9, side: THREE.DoubleSide });
+const clayCupMat = gloss(0xb85a32, 0.35, 0.75, { side: THREE.DoubleSide });
 const kulhadGeo = new THREE.LatheGeometry([[0.001, 0], [0.1, 0], [0.12, 0.02], [0.165, 0.27], [0.18, 0.3], [0.165, 0.31]].map(([x, y]) => new THREE.Vector2(x, y)), 24);
 function makeKulhad() {
   const g = new THREE.Group();
@@ -595,7 +619,7 @@ function buildPuriBox() {
   // red sign on the frame
   mesh(rbox(W * 0.7, 0.22, 0.06, 0.03), MAT.red, { pos: [0, H + 0.3, -D / 2 + 0.1], parent: g });
   // the puri pile
-  const geo = new THREE.SphereGeometry(0.22, 16, 12);
+  const geo = new THREE.SphereGeometry(0.22, 30, 22);
   const pile = [];
   const layers = [[4, 3], [3, 2], [2, 1]];
   layers.forEach(([nx, nz], L) => {
@@ -750,11 +774,11 @@ function buildToppings() {
 const pots = {};
 function buildPots() {
   const prof = [[0.001, 0], [0.3, 0], [0.45, 0.07], [0.6, 0.25], [0.66, 0.45], [0.62, 0.63], [0.52, 0.77], [0.45, 0.85], [0.44, 0.9], [0.51, 0.96], [0.53, 1.0], [0.48, 1.03], [0.43, 0.98]];
-  const geo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+  const geo = new THREE.LatheGeometry(new THREE.SplineCurve(prof.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(44), 52);
   const xs = [0.1, 1.5, 2.9];
   TYPES.forEach((t, i) => {
     const g = new THREE.Group();
-    const clay = M(0xc9673f, { roughness: 0.85, side: THREE.DoubleSide });
+    const clay = gloss(0xc9673f, 0.55, 0.7, { side: THREE.DoubleSide });
     mesh(geo, clay, { parent: g });
     // painted band
     mesh(new THREE.TorusGeometry(0.655, 0.03, 6, 40), MAT.white, { pos: [0, 0.48, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
@@ -795,7 +819,7 @@ const BOWL_POS = new THREE.Vector3(3.2, TOP, 1.22);
 let bowl = null;
 // silver-foil paper dona: pleated sides, shiny foil inside, grey paper outside
 function donaGeometry() {
-  const prof = [[0.001, 0], [0.29, 0], [0.31, 0.025], [0.47, 0.28], [0.5, 0.32]];
+  const prof = [[0.001, 0.012], [0.29, 0.012], [0.31, 0.03], [0.47, 0.28], [0.5, 0.32]];
   const g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 112);
   const p = g.attributes.position;
   const PLEATS = 14;
@@ -821,7 +845,7 @@ function makeDona() {
   mesh(donaGeo, donaOutMat, { parent: g });
   mesh(donaGeo, foilMat, { parent: g, scale: [0.985, 1, 0.985], cast: false });
   mesh(new THREE.TorusGeometry(0.505, 0.03, 6, 56), foilRimMat, { pos: [0, 0.32, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
-  for (const r of [0.07, 0.15, 0.23]) mesh(new THREE.TorusGeometry(r, 0.008, 4, 40), foilRimMat, { pos: [0, 0.008, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
+  for (const r of [0.07, 0.15, 0.23]) mesh(new THREE.TorusGeometry(r, 0.008, 4, 40), foilRimMat, { pos: [0, 0.018, 0], rot: [Math.PI / 2, 0, 0], parent: g, cast: false });
   g.scale.setScalar(1.25);
   return g;
 }

@@ -8,6 +8,10 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0, ...o });
 
+// a toy-like glossy coat over a flat colour
+export const gloss = (color, coat = 0.6, roughness = 0.6, o = {}) =>
+  new THREE.MeshPhysicalMaterial({ color, roughness, metalness: 0, clearcoat: coat, clearcoatRoughness: 0.14, ...o });
+
 export const rbox = (w, h, d, r = 0.08, seg = 3) =>
   new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
 

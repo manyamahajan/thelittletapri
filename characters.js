@@ -3,7 +3,7 @@
    rosy cheeks and a handful of Indian street-side looks.
    ========================================================= */
 import * as THREE from './vendor/three.module.min.js';
-import { M, mesh, rbox, pick, canvasTexture } from './util.js';
+import { M, gloss, mesh, rbox, pick, canvasTexture } from './util.js';
 
 const SKIN = [0xffdcbf, 0xf7c9a2, 0xeab48c, 0xd49b72, 0xb98057, 0x956242];
 const CLOTH = [0xff8fab, 0x63c5c9, 0xffc94d, 0xb39cf5, 0x8fd46a, 0xf7a072, 0x7fa6f0, 0xf26d5b, 0x5bc0a8, 0xffb3c7];
@@ -92,7 +92,7 @@ export function makeCustomer(style = pick(STYLES)) {
   let c1 = pick(CLOTH), c2 = pick(CLOTH.filter((c) => c !== c1));
   const cloth = M(c1, { roughness: 0.8 });
   const accent = M(c2, { roughness: 0.8 });
-  const hair = M(style === 'uncle' ? 0x1c1414 : pick(HAIR), { roughness: 0.55 });
+  const hair = gloss(style === 'uncle' ? 0x1c1414 : pick(HAIR), 0.7, 0.55);
 
   // --- body (a soft peg-doll kurta) ---
   mesh(bodyGeo, cloth, { parent: body });
@@ -195,7 +195,7 @@ export function makeCustomer(style = pick(STYLES)) {
     onFace(head, lone(new THREE.BoxGeometry(0.21, 0.022, 0.022), frameMat), 0, 0.05, 0.05);
     if (Math.random() < 0.5) mesh(rbox(1.05, 0.34, 0.62, 0.12), whiteMat, { pos: [0, 0.72, -0.05], rot: [-0.2, 0, 0], parent: head });
   } else if (style === 'kid') {
-    const capMat = M(pick(CLOTH));
+    const capMat = gloss(pick(CLOTH), 0.3, 0.7);
     const c = mesh(new THREE.SphereGeometry(R + 0.06, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.48), capMat, { parent: head });
     c.rotation.x = -0.35;
     const brim = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 24, 1, false, -Math.PI / 2, Math.PI), capMat, { pos: [0, 0.52, 0.45], rot: [0.32, 0, 0], scale: [1, 1, 1.15], parent: head });
